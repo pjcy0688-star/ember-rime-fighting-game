@@ -72,5 +72,23 @@ export const CONFIG = {
     text: '#f4f1e6',
     textDim: '#c9c4b4',
     banner: '#ffd94d',
+    // Stage depth: the v4 scene read as flat — one gradient, five triangles.
+    // Distant mountains, a far treeline, snow, and a faint aurora give the
+    // pond three layers of depth without ever touching the fighters.
+    mountain: '#26324e',
+    mountainFar: '#2e3c5c',
+    mountainSnow: '#dfe9f2',
+    treelineFar: '#1c2f26',
+    auroraA: 'rgba(110,231,183,0.13)',
+    auroraB: 'rgba(167,139,250,0.11)',
+    snowflake: '#ffffff',
+    iceShine: 'rgba(255,255,255,0.5)',
+    iceReflect: 'rgba(190,220,240,0.16)',
+    emberHot: '#ff8a3d',
+    emberDeep: '#e8380c',
+    rimePale: '#c8ecff',
+    rimeDeep: '#4d9fd8',
+    rimWarm: 'rgba(255,217,160,0.75)',
+    rimCold: 'rgba(255,255,255,0.85)',
   },
 };
