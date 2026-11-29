@@ -3,7 +3,7 @@
 // then resolveCombat() settles hits, blocks, projectiles and launches.
 import { CONFIG } from './config.js';
 import { fighterHurtbox, fighterAttackBox, rectsOverlap } from './fighters.js';
-import { isHeld, consumeBufferedMove, consumeJump } from './input.js';
+import { isHeld, consumeBufferedMove, consumeThrow, consumeJump } from './input.js';
 
 const CONTROLLABLE = new Set(['idle', 'walk', 'block']);
 
@@ -74,8 +74,12 @@ export function updateFighter(f, foe, input, player, events) {
         f.stateFrame += 1;
       }
       // A buffered move comes out as soon as the fighter can act.
-      const move = consumeBufferedMove(input, player);
-      if (move) tryMove(f, move, events);
+      // Jab + sweep together is a throw; otherwise the oldest buffered move.
+      if (consumeThrow(input, player)) tryMove(f, 'throw', events);
+      else {
+        const move = consumeBufferedMove(input, player);
+        if (move) tryMove(f, move, events);
+      }
       break;
     }
     case 'block': {
@@ -86,8 +90,11 @@ export function updateFighter(f, foe, input, player, events) {
       } else {
         f.stateFrame += 1;
       }
-      const move = consumeBufferedMove(input, player);
-      if (move) tryMove(f, move, events);
+      if (consumeThrow(input, player)) tryMove(f, 'throw', events);
+      else {
+        const move = consumeBufferedMove(input, player);
+        if (move) tryMove(f, move, events);
+      }
       break;
     }
     case 'jump': {
@@ -199,7 +206,10 @@ function contactPoint(attacker, defender) {
 function resolveHit(attacker, defender, move, events, fromProjectile) {
   const point = contactPoint(attacker, defender);
   const blocking =
-    defender.state === 'block' && defender.onGround && !fromProjectile?.unblockable;
+    defender.state === 'block' &&
+    defender.onGround &&
+    !move.unblockable &&
+    !fromProjectile?.unblockable;
   if (blocking) {
     defender.hp = Math.max(0, defender.hp - 1); // chip damage
     defender.state = 'blockstun';
@@ -251,7 +261,9 @@ export function resolveCombat(fighters, projectiles, events) {
     if (defender.hp <= 0) continue;
     const box = fighterAttackBox(attacker);
     if (box && !attacker.attackHasHit) {
-      if (rectsOverlap(box, fighterHurtbox(defender))) {
+      // A throw whiffs on an airborne foe: it is a ground grab.
+      const throwWhiff = attacker.attack === 'throw' && !defender.onGround;
+      if (!throwWhiff && rectsOverlap(box, fighterHurtbox(defender))) {
         attacker.attackHasHit = true;
         const move = attacker.def.moves[attacker.attack];
         resolveHit(attacker, defender, move, events, null);
