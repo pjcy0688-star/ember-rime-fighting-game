@@ -442,7 +442,7 @@ function drawStage(ctx, t) {
 
 function fighterPose(f) {
   // Returns { lean, armFront, armBack, legFront, crouch } describing the pose.
-  const p = { lean: 0, armFront: 0, armBack: 0, legFront: 0, crouch: 0, armUp: false };
+  const p = { lean: 0, armFront: 0, armBack: 0, legFront: 0, crouch: 0, armUp: false, armRaise: 0 };
   if (f.state === 'idle') {
     // A fighting stance, not a statue: guard arms up, knees bent, front
     // foot forward, a slight lean toward the foe. The cover's fighters are
@@ -506,7 +506,16 @@ function fighterPose(f) {
   } else if (f.state === 'down' || f.state === 'ko') {
     p.crouch = 1; // lying flat, handled by the draw code
   } else if (f.state === 'win') {
+    // Victory pose: one fist pumped high above the head, body upright and
+    // proud. armRaise lifts the front fist far past the plain armUp rise
+    // (fist at ~-139 for Ember, above the crest; ~-159 for Rime, above the
+    // crown), so the winner reads as celebrating, not guarding. The back
+    // arm stays relaxed at chest level (armBack 0). Before v15 the win
+    // pose only set armUp, which put the fist at face height next to the
+    // head — a guard, not a triumph.
+    p.armFront = 0.25;
     p.armUp = true;
+    p.armRaise = 48;
     p.lean = -0.05 * f.facing;
   }
   return p;
@@ -781,7 +790,7 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   // still comes from the pose, so jabs extend, uppercuts rise, and the
   // guard holds both fists at chest level.
   const reach = pose.armFront * 44;
-  const up = pose.armUp ? -34 : 0;
+  const up = (pose.armUp ? -34 : 0) - (pose.armRaise || 0);
   const armBent = (sx, sy, ex, ey, fx, fy, fistR) => {
     ctx.lineCap = 'round';
     // v13: the elbow is a sharp V (shoulder -> elbow -> fist doubles back);
@@ -1191,7 +1200,7 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   // silhouette with a real gap; the fist position still comes from the
   // pose, so jabs extend and uppercuts rise.
   const reach = pose.armFront * 52;
-  const up = pose.armUp ? -40 : 0;
+  const up = (pose.armUp ? -40 : 0) - (pose.armRaise || 0);
   const armBent = (sx, sy, ex, ey, fx, fy) => {
     ctx.lineCap = 'round';
     // v13: round elbow joins (see Ember's armBent) — a miter join spikes
