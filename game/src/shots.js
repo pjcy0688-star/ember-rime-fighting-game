@@ -6,7 +6,7 @@ import { CONFIG } from './config.js';
 import { createRng } from './random.js';
 import { feedKey } from './input.js';
 import { startMatch, stepWorld } from './world.js';
-import { spawnSparks, spawnDust } from './particles.js';
+import { spawnSparks, spawnDust, spawnRing, updateParticles } from './particles.js';
 
 function runFrames(world, input, count, script) {
   for (let i = 0; i < count; i += 1) {
@@ -46,6 +46,12 @@ function stagePlay(world, input) {
   b.vy = 0;
   const midX = (a.x + b.x) / 2;
   spawnSparks(world.particles, midX, CONFIG.GROUND_Y - 100, '#ffb347', 16, 4);
+  // Impact ring: the launch lands a visible shockwave that reads at small size.
+  spawnRing(world.particles, midX, CONFIG.GROUND_Y - 100, '#ffb347', 80);
+  spawnRing(world.particles, midX, CONFIG.GROUND_Y - 100, '#ffffff', 46);
+  // Grow the rings before the freeze: staged frames never step the world, so
+  // an un-advanced ring would stay an 8px dot. Six updates put it mid-burst.
+  for (let i = 0; i < 6; i += 1) updateParticles(world.particles);
 }
 
 function stageSpecial(world, input) {
@@ -72,6 +78,9 @@ function stageSpecial(world, input) {
     life: 240,
   });
   spawnSparks(world.particles, 492, CONFIG.GROUND_Y - 62, '#ff7a2a', 10, 2);
+  // A ring around the fireball's glow: the projectile reads as a burst, not a dot.
+  spawnRing(world.particles, 520, CONFIG.GROUND_Y - 62, '#ff7a2a', 56);
+  for (let i = 0; i < 6; i += 1) updateParticles(world.particles);
   a.meter = 75; // the special cost 25
   b.state = 'block';
   b.blockFlash = 10;
@@ -102,6 +111,10 @@ function stageKo(world) {
   world.banner = { text: 'K.O.', sub: 'EMBER WINS', frames: 99999 };
   spawnDust(world.particles, b.x, CONFIG.GROUND_Y, 20);
   spawnSparks(world.particles, b.x, CONFIG.GROUND_Y - 50, '#ffb347', 16, 4);
+  // KO shockwave: a big ring over the downed loser, so the finish reads.
+  spawnRing(world.particles, b.x, CONFIG.GROUND_Y - 40, '#ffb347', 110);
+  spawnRing(world.particles, b.x, CONFIG.GROUND_Y - 40, '#ffffff', 64);
+  for (let i = 0; i < 6; i += 1) updateParticles(world.particles);
 }
 
 export function applyShot(world, input) {
