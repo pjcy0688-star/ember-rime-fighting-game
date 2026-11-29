@@ -1247,16 +1247,18 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
 
 
 function drawFlash(ctx, f, w, h) {
-  // A hard hit flashes the struck fighter bright white: near-opaque, and a
-  // touch larger than the body so the flash reads at small size. v11: alpha
-  // 0.75 -> 0.95 and the ellipse scaled x1.15 — the struck fighter must
-  // clearly flash white at the moment of impact. Duration is untouched
+  // A hard hit flashes the struck fighter bright white — but the flash
+  // must not swallow the fighter: v11 went to alpha 0.95 and x1.15, which
+  // made the struck fighter read as a big white egg with only the crown
+  // and legs sticking out. v14: alpha 0.7 and the ellipse matched to the
+  // body (x1.0), so the fighter's head, torso and limbs show through the
+  // white while the flash still clearly reads. Duration is untouched
   // (combat.js sets flash = 6 frames); only how bright/big it draws.
   ctx.save();
-  ctx.globalAlpha = 0.95;
+  ctx.globalAlpha = 0.7;
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.ellipse(f.x, f.y - (h * 1.15) / 2, w * 1.15, (h * 1.15) / 2, 0, 0, Math.PI * 2);
+  ctx.ellipse(f.x, f.y - h / 2, w, h / 2, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
