@@ -1,7 +1,8 @@
-// Particles and screen shake: hit sparks, landing dust, floating damage numbers.
-// Pure state + drawing; the world owns one instance and feeds it combat events.
+// Particles and screen shake: hit sparks, landing dust, floating damage numbers,
+// impact rings. Pure state + drawing; the world owns one instance and feeds it
+// combat events.
 export function createParticles() {
-  return { sparks: [], dust: [], numbers: [], shake: 0 };
+  return { sparks: [], dust: [], numbers: [], rings: [], shake: 0 };
 }
 
 export function spawnSparks(p, x, y, color, count = 10, speed = 5) {
@@ -39,6 +40,12 @@ export function spawnDamageNumber(p, x, y, text, color = '#ffffff') {
   p.numbers.push({ x, y, text, color, life: 40, maxLife: 40 });
 }
 
+// An expanding impact ring: heavy hits and KOs land a visible shockwave that
+// reads even when the screenshot is shrunk, where a spark alone can vanish.
+export function spawnRing(p, x, y, color, maxR = 70) {
+  p.rings.push({ x, y, color, r: 8, maxR, life: 18, maxLife: 18 });
+}
+
 export function addShake(p, amount) {
   p.shake = Math.min(10, Math.max(p.shake, amount));
 }
@@ -64,6 +71,11 @@ export function updateParticles(p) {
     n.life -= 1;
   }
   p.numbers = p.numbers.filter((n) => n.life > 0);
+  for (const r of p.rings) {
+    r.r += (r.maxR - r.r) * 0.22 + 1.5;
+    r.life -= 1;
+  }
+  p.rings = p.rings.filter((r) => r.life > 0);
   if (p.shake > 0) p.shake *= 0.82;
   if (p.shake < 0.3) p.shake = 0;
 }
@@ -107,6 +119,21 @@ export function drawParticles(ctx, p) {
     ctx.fill();
   }
   ctx.restore();
+  ctx.globalAlpha = 1;
+  for (const r of p.rings) {
+    const a = Math.max(0, r.life / r.maxLife);
+    ctx.globalAlpha = a * 0.9;
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = Math.max(1.5, 5 * a);
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = a * 0.35;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.globalAlpha = 1;
   for (const n of p.numbers) {
     ctx.globalAlpha = Math.max(0, n.life / n.maxLife);
