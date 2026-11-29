@@ -1701,7 +1701,14 @@ function drawTitle(ctx, world, t) {
   ctx.font = '20px system-ui, sans-serif';
   ctx.fillStyle = COLORS.textDim;
   ctx.fillText('A two-player fighting game · keyboard + mouse, two fighters, best of three', WIDTH / 2, 232);
-  // Control table.
+  // Control table. v21: enlarged to read at the contact-sheet cover scale
+  // (768x480, 60%): rows 18px -> 22px (+22%), header bold 20px -> 24px,
+  // pitch 30 -> 36px, and the key columns are bold so Rime's single-char
+  // punctuation keys (',', '.', '/', '’') still read as glyphs instead of
+  // dots at 60%. Columns widened (Ember +130 -> +150, Rime +390 -> +430)
+  // so the larger 'Uppercut' no longer crowds the Ember key column; the
+  // table still clears the fighters (fireball right edge ~350, Rime shield
+  // left edge ~965) and the last row (578) still clears "Press Enter" (620).
   const rows = [
     ['Move', 'A / D', '← / →'],
     ['Jump', 'W', '↑'],
@@ -1712,24 +1719,24 @@ function drawTitle(ctx, world, t) {
     ['Fireball', 'T', '’'],
     ['Throw', 'F+G', ',+.'],
   ];
-  ctx.font = '18px system-ui, sans-serif';
   const x0 = WIDTH / 2 - 260;
   const y0 = 300;
   ctx.fillStyle = '#ff8a3d';
-  ctx.font = 'bold 20px system-ui, sans-serif';
-  ctx.fillText('EMBER · P1', x0 + 130, y0 - 8);
+  ctx.font = 'bold 24px system-ui, sans-serif';
+  ctx.fillText('EMBER · P1', x0 + 150, y0 - 8);
   ctx.fillStyle = '#7fd4ff';
-  ctx.fillText('RIME · P2', x0 + 390, y0 - 8);
-  ctx.font = '18px system-ui, sans-serif';
+  ctx.fillText('RIME · P2', x0 + 430, y0 - 8);
   rows.forEach((r, i) => {
-    const y = y0 + 26 + i * 30;
+    const y = y0 + 26 + i * 36;
     ctx.fillStyle = COLORS.textDim;
     ctx.textAlign = 'left';
+    ctx.font = '22px system-ui, sans-serif';
     ctx.fillText(r[0], x0, y);
     ctx.fillStyle = COLORS.text;
     ctx.textAlign = 'center';
-    ctx.fillText(r[1], x0 + 130, y);
-    ctx.fillText(r[2], x0 + 390, y);
+    ctx.font = 'bold 22px system-ui, sans-serif';
+    ctx.fillText(r[1], x0 + 150, y);
+    ctx.fillText(r[2], x0 + 430, y);
   });
   // Always visible (it must read in a still screenshot); only its brightness pulses.
   ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 0.12);
