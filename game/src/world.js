@@ -240,8 +240,12 @@ export function stepWorld(world, input, audio) {
   }
   if (world.timer <= 0) {
     const [fa, fb] = world.fighters;
-    if (fa.hp === fb.hp) endRound(world, 'draw', audio);
-    else endRound(world, fa.hp > fb.hp ? 0 : 1, audio);
+    if (fa.hp === fb.hp) {
+      // Equal HP at timeout: the more active fighter (more meter) takes the
+      // round; a full tie goes to P1. A timeout always crowns a winner, so
+      // a match can never loop forever replaying drawn rounds.
+      endRound(world, fa.meter >= fb.meter ? 0 : 1, audio);
+    } else endRound(world, fa.hp > fb.hp ? 0 : 1, audio);
   }
 }
 
