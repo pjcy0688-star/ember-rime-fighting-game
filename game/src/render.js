@@ -24,6 +24,14 @@ function roundRect(ctx, x, y, w, h, r) {
 
 // ---------- stage ----------
 
+// Deterministic hash: every ambient element (stars, snow, glints) is a pure
+// function of its index and the frame, so a staged screenshot re-renders
+// identically and the game stays deterministic. No Math.random in rendering.
+function hash(n) {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
 function drawPine(ctx, x, y, s, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -37,6 +45,149 @@ function drawPine(ctx, x, y, s, color) {
   ctx.closePath();
   ctx.fill();
   ctx.fillRect(x - 4 * s, y - 10 * s, 8 * s, 10 * s);
+  // Snow on the branch tiers: thin pale caps so the pines read as winter
+  // pines, not flat green triangles.
+  ctx.fillStyle = 'rgba(223,233,242,0.85)';
+  ctx.beginPath();
+  ctx.moveTo(x, y - 150 * s);
+  ctx.lineTo(x - 13 * s, y - 118 * s);
+  ctx.lineTo(x + 13 * s, y - 118 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - 27 * s, y - 78 * s);
+  ctx.lineTo(x + 27 * s, y - 78 * s);
+  ctx.lineTo(x + 18 * s, y - 66 * s);
+  ctx.lineTo(x - 18 * s, y - 66 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - 38 * s, y - 20 * s);
+  ctx.lineTo(x + 38 * s, y - 20 * s);
+  ctx.lineTo(x + 26 * s, y - 9 * s);
+  ctx.lineTo(x - 26 * s, y - 9 * s);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawStars(ctx, t) {
+  // Only where the sky is dark (upper third): faint twinkling stars fill
+  // the emptiest part of the frame without ever touching the fighters.
+  for (let i = 0; i < 70; i += 1) {
+    const x = hash(i * 3 + 1) * WIDTH;
+    const y = hash(i * 3 + 2) * 330;
+    const r = 0.8 + hash(i * 3 + 3) * 1.6;
+    const tw = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * 0.05 + i * 1.7));
+    ctx.globalAlpha = tw;
+    ctx.fillStyle = COLORS.snowflake;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawAurora(ctx, t) {
+  // Two faint aurora ribbons across the upper sky: slow sine waves, low
+  // alpha, high up — colour and movement in the sky, never near the HUD.
+  for (let band = 0; band < 2; band += 1) {
+    const baseY = 90 + band * 70;
+    const amp = 26 + band * 10;
+    const color = band === 0 ? COLORS.auroraA : COLORS.auroraB;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, baseY);
+    for (let x = 0; x <= WIDTH; x += 40) {
+      const y =
+        baseY +
+        Math.sin(x * 0.006 + t * 0.012 + band * 2.1) * amp +
+        Math.sin(x * 0.013 - t * 0.008) * 10;
+      ctx.lineTo(x, y);
+    }
+    for (let x = WIDTH; x >= 0; x -= 40) {
+      const y =
+        baseY +
+        46 +
+        Math.sin(x * 0.006 + t * 0.012 + band * 2.1) * amp +
+        Math.sin(x * 0.013 - t * 0.008) * 10;
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawMountains(ctx) {
+  // Distant jagged ridge on the horizon: the depth layer between the sky
+  // and the treeline, with snow caps on the peaks.
+  ctx.fillStyle = COLORS.mountainFar;
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND_Y);
+  const peaks = [0, 150, 320, 480, 640, 830, 1010, 1150, 1280];
+  const heights = [430, 380, 450, 400, 360, 420, 375, 430, 445];
+  for (let i = 0; i < peaks.length; i += 1) ctx.lineTo(peaks[i], heights[i]);
+  ctx.lineTo(WIDTH, GROUND_Y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = COLORS.mountain;
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND_Y);
+  const peaks2 = [0, 120, 260, 430, 590, 760, 940, 1100, 1280];
+  const heights2 = [500, 460, 510, 470, 440, 490, 455, 500, 485];
+  for (let i = 0; i < peaks2.length; i += 1) ctx.lineTo(peaks2[i], heights2[i]);
+  ctx.lineTo(WIDTH, GROUND_Y);
+  ctx.closePath();
+  ctx.fill();
+  // Snow caps on the nearer ridge's peaks.
+  ctx.fillStyle = COLORS.mountainSnow;
+  const caps = [260, 590, 940];
+  for (const cx of caps) {
+    const i = peaks2.indexOf(cx);
+    const cy = heights2[i];
+    ctx.beginPath();
+    ctx.moveTo(cx - 26, cy + 26);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + 26, cy + 26);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawTreeline(ctx) {
+  // A hazy far treeline along the horizon, behind the near pines: depth
+  // without detail, so it never competes with the fighters.
+  ctx.fillStyle = COLORS.treelineFar;
+  for (let i = 0; i < 26; i += 1) {
+    const x = 20 + i * 50 + hash(i * 7 + 5) * 22;
+    const h = 26 + hash(i * 7 + 6) * 30;
+    const w = 16 + hash(i * 7 + 7) * 10;
+    ctx.beginPath();
+    ctx.moveTo(x, GROUND_Y - h);
+    ctx.lineTo(x - w / 2, GROUND_Y);
+    ctx.lineTo(x + w / 2, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawSnowfall(ctx, t, count, sizeMax, alphaMax, speed) {
+  // Ambient snowfall: a pure function of frame and index, so it is identical
+  // on every re-render of the same frame.
+  ctx.fillStyle = COLORS.snowflake;
+  for (let i = 0; i < count; i += 1) {
+    const h1 = hash(i * 11 + 1);
+    const h2 = hash(i * 11 + 2);
+    const h3 = hash(i * 11 + 3);
+    const fall = (h2 * HEIGHT + t * speed * (0.5 + h3)) % HEIGHT;
+    const sway = Math.sin(t * 0.02 + i * 2.3) * 14;
+    const x = (h1 * (WIDTH + 80) + sway - 40 + WIDTH) % WIDTH;
+    const r = 1 + h3 * sizeMax;
+    ctx.globalAlpha = 0.25 + h2 * alphaMax;
+    ctx.beginPath();
+    ctx.arc(x, fall, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawCampfire(ctx, x, y, t) {
@@ -79,6 +230,18 @@ function drawCampfire(ctx, x, y, t) {
   flame(12, 24, COLORS.fire);
   flame(8, 17, COLORS.fireHot);
   flame(4, 10, '#fff3c4');
+  // Rising embers: a few warm motes drifting up, a pure function of t.
+  for (let i = 0; i < 6; i += 1) {
+    const rise = (t * (0.5 + hash(i * 5 + 1) * 0.5) + hash(i * 5 + 2) * 40) % 46;
+    const ex = x + Math.sin(t * 0.1 + i * 2.4) * 8 + (hash(i * 5 + 3) - 0.5) * 16;
+    const ey = y - 12 - rise;
+    ctx.globalAlpha = Math.max(0, 0.8 - rise / 55);
+    ctx.fillStyle = i % 2 === 0 ? '#ffb347' : '#ff7a2a';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 1.6 + hash(i * 5 + 4) * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawStage(ctx, t) {
@@ -89,6 +252,8 @@ function drawStage(ctx, t) {
   sky.addColorStop(1, COLORS.skyLow);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, WIDTH, GROUND_Y + 2);
+  drawStars(ctx, t);
+  drawAurora(ctx, t);
   // Low sun — kept clear of the title-screen Rime (x 1065) so the white
   // crown never merges with the pale halo into one blob.
   ctx.fillStyle = '#ffcf7a';
@@ -99,6 +264,8 @@ function drawStage(ctx, t) {
   ctx.beginPath();
   ctx.arc(1160, 380, 70, 0, Math.PI * 2);
   ctx.fill();
+  drawMountains(ctx);
+  drawTreeline(ctx);
   // Pines.
   drawPine(ctx, 90, GROUND_Y, 1.15, COLORS.pineFar);
   drawPine(ctx, 210, GROUND_Y, 0.9, COLORS.pineFar);
@@ -111,7 +278,13 @@ function drawStage(ctx, t) {
   ice.addColorStop(1, COLORS.iceDark);
   ctx.fillStyle = ice;
   ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
-  // Cracks.
+  // Faint reflections of the dusk sky on the ice: soft vertical streaks
+  // under the treeline, so the pond reads as a surface, not a flat slab.
+  ctx.fillStyle = COLORS.iceReflect;
+  for (const rx of [140, 260, 700, 900, 1130]) {
+    ctx.fillRect(rx - 14, GROUND_Y + 4, 28, HEIGHT - GROUND_Y - 8);
+  }
+  // Cracks, now branching: a main line plus a short side branch each.
   ctx.strokeStyle = COLORS.iceCrack;
   ctx.lineWidth = 2;
   ctx.globalAlpha = 0.7;
@@ -127,12 +300,43 @@ function drawStage(ctx, t) {
     ctx.lineTo(c[2], c[3]);
     ctx.lineTo(c[4], c[5]);
     ctx.stroke();
+    // Branch off the middle joint.
+    ctx.beginPath();
+    ctx.moveTo(c[2], c[3]);
+    ctx.lineTo(c[2] + 34, c[3] - 26);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // Snow drifts along the ice: soft pale ellipses breaking the flat surface.
+  ctx.fillStyle = 'rgba(240,248,252,0.75)';
+  for (const [dx, dy, dw] of [
+    [180, 700, 150],
+    [520, 712, 190],
+    [980, 706, 170],
+    [1180, 712, 130],
+  ]) {
+    ctx.beginPath();
+    ctx.ellipse(dx, dy, dw, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Ice glints: tiny bright sparkles twinkling on the pond.
+  for (let i = 0; i < 14; i += 1) {
+    const gx = hash(i * 13 + 1) * WIDTH;
+    const gy = GROUND_Y + 12 + hash(i * 13 + 2) * (HEIGHT - GROUND_Y - 24);
+    const ga = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(t * 0.07 + i * 2.9));
+    ctx.globalAlpha = ga;
+    ctx.fillStyle = COLORS.iceShine;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 1.6, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.globalAlpha = 1;
   // Ground line.
   ctx.fillStyle = '#e8f4fa';
   ctx.fillRect(0, GROUND_Y, WIDTH, 3);
   drawCampfire(ctx, WIDTH / 2, GROUND_Y + 4, t);
+  // Back snowfall: faint flakes behind the fighters.
+  drawSnowfall(ctx, t, 34, 1.6, 0.35, 0.9);
 }
 
 // ---------- fighters ----------
@@ -242,24 +446,42 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.moveTo(10, -16 - crouch * 0.4);
   ctx.lineTo(14 + legSwing, -2);
   ctx.stroke();
-  // Body: round coal-red spirit, with a dark rim so it separates from the
-  // stage at any size.
-  ctx.fillStyle = f.def.body;
+  // Body: a shaded coal-red spirit — a hot radial gradient (bright core to
+  // deep rim) instead of a flat fill, so the body reads as modelled, not a
+  // sticker. The dark rim still separates it from the stage at any size.
+  const bodyGrad = ctx.createRadialGradient(
+    -8, bodyY - 10, 4,
+    0, bodyY, 32,
+  );
+  bodyGrad.addColorStop(0, COLORS.emberHot);
+  bodyGrad.addColorStop(0.55, f.def.body);
+  bodyGrad.addColorStop(1, COLORS.emberDeep);
+  ctx.fillStyle = bodyGrad;
   ctx.beginPath();
   ctx.arc(0, bodyY, 30, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = COLORS.emberOutline;
   ctx.lineWidth = 4;
   ctx.stroke();
+  // Rim light on the facing side: a warm arc that models the round body.
+  ctx.strokeStyle = COLORS.rimWarm;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, bodyY, 27, -Math.PI * 0.45, Math.PI * 0.45);
+  ctx.stroke();
   // Belly glow.
   ctx.fillStyle = 'rgba(255,179,71,0.55)';
   ctx.beginPath();
   ctx.arc(0, bodyY + 8, 17, 0, Math.PI * 2);
   ctx.fill();
-  // Flame crest: three tall layered tongues — the silhouette's signature.
+  // Flame crest: three tall layered tongues with a gradient in each — the
+  // silhouette's signature, now shaded instead of flat.
   const fl = Math.sin(t * 0.3 + f.x) * 3;
-  const tongue = (w, h, color) => {
-    ctx.fillStyle = color;
+  const tongue = (w, h, c0, c1) => {
+    const g = ctx.createLinearGradient(0, bodyY - 20, 0, bodyY - h - fl);
+    g.addColorStop(0, c0);
+    g.addColorStop(1, c1);
+    ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(-w, bodyY - 20);
     ctx.quadraticCurveTo(-w * 0.5, bodyY - h * 0.55, 0, bodyY - h - fl);
@@ -267,9 +489,21 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.closePath();
     ctx.fill();
   };
-  tongue(20, 66, COLORS.fire);
-  tongue(14, 52, f.def.flame);
-  tongue(8, 36, '#fff3c4');
+  tongue(20, 66, COLORS.fire, '#ffd23d');
+  tongue(14, 52, f.def.flame, '#fff3c4');
+  tongue(8, 36, '#ffd23d', '#fff3c4');
+  // Wisp tail: a small flame curl trailing behind the body, flickering.
+  const wisp = Math.sin(t * 0.25 + f.x * 0.5) * 3;
+  ctx.fillStyle = COLORS.fire;
+  ctx.beginPath();
+  ctx.moveTo(-22 * f.facing, bodyY + 2);
+  ctx.quadraticCurveTo(
+    -34 * f.facing, bodyY - 8 + wisp,
+    -28 * f.facing, bodyY - 20 + wisp,
+  );
+  ctx.quadraticCurveTo(-20 * f.facing, bodyY - 10, -22 * f.facing, bodyY + 2);
+  ctx.closePath();
+  ctx.fill();
   // Eyes + angry brows: a fighter's face, readable at a glance.
   const eyeX = 9 * f.facing;
   ctx.fillStyle = '#ffffff';
@@ -366,8 +600,13 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.moveTo(8, -34 - crouch * 0.4);
   ctx.lineTo(12 + legSwing, -2);
   ctx.stroke();
-  // Body: tall angular shard, with a dark rim for separation.
-  ctx.fillStyle = f.def.body;
+  // Body: tall angular shard, shaded top-to-bottom (pale crown to deep
+  // base) instead of a flat fill, with a dark rim for separation.
+  const bodyGrad = ctx.createLinearGradient(0, top, 0, -34 - crouch * 0.4);
+  bodyGrad.addColorStop(0, COLORS.rimePale);
+  bodyGrad.addColorStop(0.55, f.def.body);
+  bodyGrad.addColorStop(1, COLORS.rimeDeep);
+  ctx.fillStyle = bodyGrad;
   ctx.beginPath();
   ctx.moveTo(-23, top + 34);
   ctx.lineTo(23, top + 34);
@@ -378,6 +617,35 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.strokeStyle = COLORS.rimeOutline;
   ctx.lineWidth = 3;
   ctx.stroke();
+  // Right facet: a darker angular plane, so the shard reads as a faceted
+  // crystal rather than a flat board.
+  ctx.fillStyle = 'rgba(61,126,166,0.55)';
+  ctx.beginPath();
+  ctx.moveTo(23, top + 34);
+  ctx.lineTo(15, -34 - crouch * 0.4);
+  ctx.lineTo(4, -34 - crouch * 0.4);
+  ctx.lineTo(10, top + 34);
+  ctx.closePath();
+  ctx.fill();
+  // Rim light on the facing side: a cold white edge modelling the shard.
+  ctx.strokeStyle = COLORS.rimCold;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(21, top + 30);
+  ctx.lineTo(14, -30 - crouch * 0.4);
+  ctx.stroke();
+  // Frost glints: tiny bright sparkles twinkling on the body.
+  for (let i = 0; i < 3; i += 1) {
+    const gx = -12 + i * 12;
+    const gy = top + 44 + (i % 2) * 14;
+    const ga = 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(t * 0.09 + i * 2.1 + f.x));
+    ctx.globalAlpha = ga;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(gx, gy, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
   // Chest facet.
   ctx.fillStyle = 'rgba(234,247,255,0.5)';
   ctx.beginPath();
@@ -802,6 +1070,9 @@ export function drawGame(ctx, world, t, paused) {
   const [a, b] = world.fighters;
   drawFighter(ctx, a, t);
   drawFighter(ctx, b, t);
+  // Front snowfall: larger, brighter flakes drifting past the fighters —
+  // the second snow layer, for depth. Sparks still draw on top.
+  drawSnowfall(ctx, t + 500, 22, 2.4, 0.5, 1.4);
   drawParticles(ctx, world.particles);
   ctx.restore();
   if (world.phase === 'title') {
