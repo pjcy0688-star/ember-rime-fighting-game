@@ -189,7 +189,7 @@ export function stepWorld(world, input, audio) {
         showBanner(
           world,
           `${world.fighters[world.matchWinner].def.title} WINS`,
-          'Press Enter for a rematch',
+          'Press Enter or click for a rematch',
           99999,
         );
       } else if (world.roundWinner === 'draw') {
