@@ -2,6 +2,7 @@
 // state and never changes it (except each fighter's eased display HP for the
 // trailing chip bar). Everything is Canvas 2D primitives; no images, no fonts.
 import { CONFIG } from './config.js';
+import { MOUSE_BUTTONS } from './input.js';
 import { drawParticles, shakeOffset } from './particles.js';
 
 const { WIDTH, HEIGHT, GROUND_Y, COLORS } = CONFIG;
@@ -929,15 +930,41 @@ function drawHUD(ctx, world) {
   ctx.fillStyle = COLORS.textDim;
   ctx.font = '11px system-ui, sans-serif';
   ctx.fillText(`ROUND ${world.round}`, 640, 92);
-  // Controls reminder, faint.
+  // Controls reminder, faint. Sits just above the mouse buttons.
   ctx.fillStyle = 'rgba(244,241,230,0.45)';
   ctx.font = '13px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(
     'P1: A/D move · W jump · S block · F jab · G sweep · H uppercut · T fireball      P2: ←/→ · ↑ · ↓ · , . / ’',
     WIDTH / 2,
-    HEIGHT - 12,
+    HEIGHT - 60,
   );
+}
+
+// On-screen mouse controls for P1, drawn during a fight. Same buttons the
+// pointer handler hit-tests (input.js MOUSE_BUTTONS), so what you see is
+// what you can click: P1 can fight with the mouse, P2 stays on the keys.
+function drawMouseButtons(ctx) {
+  ctx.save();
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(244,241,230,0.55)';
+  ctx.font = '12px system-ui, sans-serif';
+  ctx.fillText('P1 · mouse', 448, 690);
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 11px system-ui, sans-serif';
+  for (const b of MOUSE_BUTTONS) {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10,16,24,0.55)';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(244,241,230,0.5)';
+    ctx.stroke();
+    ctx.fillStyle = '#f4f1e6';
+    ctx.fillText(b.label, b.x, b.y + 0.5);
+  }
+  ctx.restore();
 }
 
 function drawBanner(ctx, world, t) {
@@ -985,7 +1012,7 @@ function drawTitle(ctx, world, t) {
   ctx.fillText('— Duel on the Frozen Pond —', WIDTH / 2, 195);
   ctx.font = '20px system-ui, sans-serif';
   ctx.fillStyle = COLORS.textDim;
-  ctx.fillText('A two-player fighting game · one keyboard, two fighters, best of three', WIDTH / 2, 232);
+  ctx.fillText('A two-player fighting game · keyboard + mouse, two fighters, best of three', WIDTH / 2, 232);
   // Control table.
   const rows = [
     ['Move', 'A / D', '← / →'],
@@ -1020,11 +1047,11 @@ function drawTitle(ctx, world, t) {
   ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 0.12);
   ctx.fillStyle = COLORS.text;
   ctx.font = 'bold 26px system-ui, sans-serif';
-  ctx.fillText('Press Enter to fight', WIDTH / 2, 620);
+  ctx.fillText('Press Enter or click to fight', WIDTH / 2, 620);
   ctx.globalAlpha = 1;
   ctx.fillStyle = COLORS.textDim;
   ctx.font = '15px system-ui, sans-serif';
-  ctx.fillText('P pause · M mute · keyboard only, no mouse needed', WIDTH / 2, 655);
+  ctx.fillText('P pause · M mute · keyboard + mouse · original music ♪', WIDTH / 2, 655);
 }
 
 function drawPause(ctx) {
@@ -1056,7 +1083,7 @@ function drawMatchEnd(ctx, world) {
   );
   ctx.fillStyle = COLORS.textDim;
   ctx.font = '20px system-ui, sans-serif';
-  ctx.fillText('Press Enter for a rematch', WIDTH / 2, 400);
+  ctx.fillText('Press Enter or click for a rematch', WIDTH / 2, 400);
 }
 
 // ---------- main draw ----------
@@ -1080,6 +1107,9 @@ export function drawGame(ctx, world, t, paused) {
     return;
   }
   drawHUD(ctx, world);
+  if (world.phase === 'intro' || world.phase === 'fight' || world.phase === 'roundEnd') {
+    drawMouseButtons(ctx);
+  }
   drawBanner(ctx, world, t);
   if (world.phase === 'matchEnd') drawMatchEnd(ctx, world);
   if (paused) drawPause(ctx);
