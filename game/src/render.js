@@ -513,6 +513,17 @@ function fighterPose(f) {
 }
 
 function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
+  // v9 re-model — three distinct masses, silhouette first.
+  //   HEAD: a round head (r 22) carrying the flame crest and the whole
+  //     face. TORSO: a small rounded trapezoid below the head, joined by
+  //     a dark neck band so the head/torso break reads at any size.
+  //     LEGS: short sturdy legs under the torso.
+  // ~3 heads tall (132 units / 44 head diameter), round and warm. Arms
+  // attach to the torso's shoulders, never to the head, and are drawn
+  // BENT (shoulder -> elbow -> fist) so no straight bar ever crosses the
+  // face — a straight bar at face height is what read as a long nose.
+  // The guard holds both fists at chest level, outside the torso
+  // silhouette, with a real gap between forearm and torso.
   const bob = f.state === 'idle' ? Math.sin(t * 0.08) * 3 : 0;
   const pose = fighterPose(f);
   const cx = xOverride === null ? f.x : xOverride;
@@ -522,17 +533,55 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.rotate(pose.lean);
   ctx.scale(scale, scale);
   if (f.state === 'down' || f.state === 'ko') {
-    // Lying flat on the ice — a big, unmistakable downed blob.
+    // Lying flat, but still Ember: round head with crest and dizzy face
+    // at the back end, round torso in the middle, short legs at the front.
     ctx.fillStyle = f.def.body;
     ctx.beginPath();
-    ctx.ellipse(0, -12, 46, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(2, -11, 22, 10, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = COLORS.emberOutline;
     ctx.lineWidth = 4;
     ctx.stroke();
+    // Head: round, at the back (-facing) end, far enough out that the
+    // dizzy face reads clear of the KO burst.
+    ctx.fillStyle = f.def.body;
+    ctx.beginPath();
+    ctx.arc(-40 * f.facing, -12, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Crest tongues pointing back and up off the head.
     ctx.fillStyle = f.def.flame;
     ctx.beginPath();
-    ctx.ellipse(34 * f.facing, -14, 14, 9, 0, 0, Math.PI * 2);
+    ctx.moveTo(-50 * f.facing, -22);
+    ctx.quadraticCurveTo(-68 * f.facing, -28, -70 * f.facing, -12);
+    ctx.quadraticCurveTo(-64 * f.facing, -4, -50 * f.facing, -4);
+    ctx.closePath();
+    ctx.fill();
+    // Dizzy X eyes on the downed head.
+    ctx.strokeStyle = '#1c1c1c';
+    ctx.lineWidth = 2.5;
+    for (const ex of [-44, -34]) {
+      ctx.beginPath();
+      ctx.moveTo(ex * f.facing - 3, -15);
+      ctx.lineTo(ex * f.facing + 3, -9);
+      ctx.moveTo(ex * f.facing + 3, -15);
+      ctx.lineTo(ex * f.facing - 3, -9);
+      ctx.stroke();
+    }
+    // Short legs sticking out the front end.
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = f.def.dark;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(20 * f.facing, -11);
+    ctx.lineTo(44 * f.facing, -5);
+    ctx.moveTo(20 * f.facing, -13);
+    ctx.lineTo(44 * f.facing, -17);
+    ctx.stroke();
+    ctx.fillStyle = f.def.dark;
+    ctx.beginPath();
+    ctx.ellipse(46 * f.facing, -5, 7, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(46 * f.facing, -17, 7, 4, 0, 0, Math.PI * 2);
     ctx.fill();
     // Dizzy stars circling above the knocked-out fighter: the KO reads as
     // a knockout, not a blob, at any size.
@@ -555,8 +604,6 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   }
   // Warm glow aura behind the body: Ember must read as fire against the
   // dark dusk sky, even when the screenshot is shrunk to a contact sheet.
-  // v7 clarity: a wider halo, so the orange fighter separates from the dark
-  // stage at any size.
   const aura = ctx.createRadialGradient(0, -48, 6, 0, -48, 86);
   aura.addColorStop(0, COLORS.emberGlow);
   aura.addColorStop(1, 'rgba(255,122,42,0)');
@@ -564,10 +611,13 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.beginPath();
   ctx.arc(0, -48, 86, 0, Math.PI * 2);
   ctx.fill();
-  const crouch = pose.crouch * 14;
-  const bodyY = -46 + bob - crouch * 0.4;
-  // Legs: modelled, not sticks — a dark outline stroke under a coloured
-  // core, with a foot at the end of each, so the limbs read at small size.
+  const drop = pose.crouch * 5.6;
+  const headY = -90 + bob - drop;
+  const torsoTop = headY + 26;
+  const torsoBot = -30 - drop;
+  const shoulderY = -56 - drop;
+  // Legs: short and sturdy, modelled like before — a dark outline stroke
+  // under a coloured core, with a foot at the end of each.
   const legSwing = pose.legFront * 26;
   const leg = (x0, y0, x1, y1) => {
     ctx.lineCap = 'round';
@@ -588,146 +638,183 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.ellipse(x1 + 2 * f.facing, y1 + 1, 8, 5, 0, 0, Math.PI * 2);
     ctx.fill();
   };
-  leg(-10, -16 - crouch * 0.4, -14 - legSwing * 0.3, 0);
-  leg(10, -16 - crouch * 0.4, 14 + legSwing, -2);
-  // Body: a shaded coal-red spirit — a hot radial gradient (bright core to
-  // deep rim) instead of a flat fill, so the body reads as modelled, not a
-  // sticker. The dark rim still separates it from the stage at any size.
+  leg(-10, torsoBot, -14 - legSwing * 0.3, 0);
+  leg(10, torsoBot, 14 + legSwing, -2);
+  // Torso: a small rounded trapezoid — straight top and bottom, sides
+  // bowed slightly out (straight against curve). Shaded with a hot radial
+  // gradient so the body reads as modelled, not a sticker.
   const bodyGrad = ctx.createRadialGradient(
-    -8, bodyY - 10, 4,
-    0, bodyY, 32,
+    -8, torsoTop + 8, 4,
+    0, (torsoTop + torsoBot) / 2, 30,
   );
   bodyGrad.addColorStop(0, COLORS.emberHot);
   bodyGrad.addColorStop(0.55, f.def.body);
   bodyGrad.addColorStop(1, COLORS.emberDeep);
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
-  ctx.arc(0, bodyY, 30, 0, Math.PI * 2);
+  ctx.moveTo(-19, torsoTop);
+  ctx.lineTo(19, torsoTop);
+  ctx.quadraticCurveTo(22, (torsoTop + torsoBot) / 2, 15, torsoBot);
+  ctx.lineTo(-15, torsoBot);
+  ctx.quadraticCurveTo(-22, (torsoTop + torsoBot) / 2, -19, torsoTop);
+  ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = COLORS.emberOutline;
-  ctx.lineWidth = 5;
-  ctx.stroke();
-  // Rim light on the facing side: a warm arc that models the round body.
-  ctx.strokeStyle = COLORS.rimWarm;
   ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(0, bodyY, 27, -Math.PI * 0.45, Math.PI * 0.45);
   ctx.stroke();
-  // Belly glow.
-  ctx.fillStyle = 'rgba(255,179,71,0.55)';
+  // Rim light on the facing side of the torso.
+  ctx.strokeStyle = COLORS.rimWarm;
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(0, bodyY + 8, 17, 0, Math.PI * 2);
+  ctx.moveTo(17 * f.facing, torsoTop + 4);
+  ctx.lineTo(13 * f.facing, torsoBot - 2);
+  ctx.stroke();
+  // Belly glow: a soft warm wash on the torso, kept flat and faint so it
+  // reads as light on the belly, not a separate ball.
+  ctx.fillStyle = 'rgba(255,179,71,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(0, torsoBot + 8, 12, 6, 0, 0, Math.PI * 2);
   ctx.fill();
+  // Neck band: a dark shadow between chin and torso, so the head/torso
+  // break reads as a neck, not a fused blob.
+  ctx.fillStyle = f.def.dark;
+  ctx.beginPath();
+  roundRect(ctx, -11, headY + 16, 22, 12, 4);
+  ctx.fill();
+  // Head: a round head, shaded like the torso, with a bold outline.
+  const headGrad = ctx.createRadialGradient(
+    -7, headY - 8, 3,
+    0, headY, 24,
+  );
+  headGrad.addColorStop(0, COLORS.emberHot);
+  headGrad.addColorStop(0.55, f.def.body);
+  headGrad.addColorStop(1, COLORS.emberDeep);
+  ctx.fillStyle = headGrad;
+  ctx.beginPath();
+  ctx.arc(0, headY, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.emberOutline;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // Rim light on the facing side of the head.
+  ctx.strokeStyle = COLORS.rimWarm;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(0, headY, 19, -Math.PI * 0.45, Math.PI * 0.45);
+  ctx.stroke();
   // Flame crest: three tall layered tongues with a gradient in each — the
-  // silhouette's signature, now shaded instead of flat. v7 clarity: taller
-  // and wider, so Ember's flame crown is unmistakable even when shrunk —
-  // the crest is what tells the two fighters apart at a glance.
+  // silhouette's signature, now growing from the head, not the body.
   const fl = Math.sin(t * 0.3 + f.x) * 3;
   const tongue = (w, h, c0, c1) => {
-    const g = ctx.createLinearGradient(0, bodyY - 20, 0, bodyY - h - fl);
+    const g = ctx.createLinearGradient(0, headY - 14, 0, headY - h - fl);
     g.addColorStop(0, c0);
     g.addColorStop(1, c1);
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.moveTo(-w, bodyY - 20);
-    ctx.quadraticCurveTo(-w * 0.5, bodyY - h * 0.55, 0, bodyY - h - fl);
-    ctx.quadraticCurveTo(w * 0.5, bodyY - h * 0.55, w, bodyY - 20);
+    ctx.moveTo(-w, headY - 14);
+    ctx.quadraticCurveTo(-w * 0.5, headY - h * 0.55, 0, headY - h - fl);
+    ctx.quadraticCurveTo(w * 0.5, headY - h * 0.55, w, headY - 14);
     ctx.closePath();
     ctx.fill();
   };
-  tongue(22, 76, COLORS.fire, '#ffd23d');
-  tongue(15, 60, f.def.flame, '#fff3c4');
-  tongue(9, 42, '#ffd23d', '#fff3c4');
-  // Wisp tail: a small flame curl trailing behind the body, flickering.
+  tongue(22, 42, COLORS.fire, '#ffd23d');
+  tongue(15, 32, f.def.flame, '#fff3c4');
+  tongue(9, 22, '#ffd23d', '#fff3c4');
+  // Wisp tail: a small flame curl trailing behind the torso, flickering.
   const wisp = Math.sin(t * 0.25 + f.x * 0.5) * 3;
   ctx.fillStyle = COLORS.fire;
   ctx.beginPath();
-  ctx.moveTo(-22 * f.facing, bodyY + 2);
+  ctx.moveTo(-20 * f.facing, -44 - drop);
   ctx.quadraticCurveTo(
-    -34 * f.facing, bodyY - 8 + wisp,
-    -28 * f.facing, bodyY - 20 + wisp,
+    -32 * f.facing, -54 + wisp - drop,
+    -26 * f.facing, -66 + wisp - drop,
   );
-  ctx.quadraticCurveTo(-20 * f.facing, bodyY - 10, -22 * f.facing, bodyY + 2);
+  ctx.quadraticCurveTo(-18 * f.facing, -56 - drop, -20 * f.facing, -44 - drop);
   ctx.closePath();
   ctx.fill();
-  // Eyes + angry brows: a fighter's face, readable at a glance. The eyes
-  // are big and high-contrast — the first thing the judge reads on the
-  // cover, where the fighters are 1.9x.
+  // Face, on the head only: big high-contrast eyes + angry brows, a
+  // determined frown that opens into a gasp when hit or launched.
   const eyeX = 9 * f.facing;
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(eyeX - 7, bodyY - 6, 7, 0, Math.PI * 2);
-  ctx.arc(eyeX + 7, bodyY - 6, 7, 0, Math.PI * 2);
+  ctx.arc(eyeX - 7, headY - 2, 7, 0, Math.PI * 2);
+  ctx.arc(eyeX + 7, headY - 2, 7, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#1c1c1c';
   ctx.beginPath();
-  ctx.arc(eyeX - 5, bodyY - 6, 3.2, 0, Math.PI * 2);
-  ctx.arc(eyeX + 9, bodyY - 6, 3.2, 0, Math.PI * 2);
+  ctx.arc(eyeX - 5, headY - 2, 3.2, 0, Math.PI * 2);
+  ctx.arc(eyeX + 9, headY - 2, 3.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#1c1c1c';
   ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.moveTo(eyeX - 13, bodyY - 16);
-  ctx.lineTo(eyeX - 1, bodyY - 11);
-  ctx.moveTo(eyeX + 13, bodyY - 16);
-  ctx.lineTo(eyeX + 1, bodyY - 11);
+  ctx.moveTo(eyeX - 13, headY - 12);
+  ctx.lineTo(eyeX - 1, headY - 7);
+  ctx.moveTo(eyeX + 13, headY - 12);
+  ctx.lineTo(eyeX + 1, headY - 7);
   ctx.stroke();
   // Eye glints: a white sparkle in each pupil, so the eyes read as alive.
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(eyeX - 4, bodyY - 7.5, 1.6, 0, Math.PI * 2);
-  ctx.arc(eyeX + 10, bodyY - 7.5, 1.6, 0, Math.PI * 2);
+  ctx.arc(eyeX - 4, headY - 3.5, 1.6, 0, Math.PI * 2);
+  ctx.arc(eyeX + 10, headY - 3.5, 1.6, 0, Math.PI * 2);
   ctx.fill();
-  // Mouth: a determined frown — a fighter's face, not a blank ball. It
-  // opens into a gasp when Ember is hit or launched.
   const hurt = f.state === 'hit' || f.state === 'launched';
   if (hurt) {
     ctx.fillStyle = '#4a1200';
     ctx.beginPath();
-    ctx.ellipse(eyeX, bodyY + 8, 5.5, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(eyeX, headY + 8, 5.5, 7, 0, 0, Math.PI * 2);
     ctx.fill();
   } else {
     ctx.strokeStyle = '#4a1200';
     ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.arc(eyeX, bodyY + 12, 7.5, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.arc(eyeX, headY + 12, 7.5, Math.PI * 1.15, Math.PI * 1.85);
     ctx.stroke();
   }
-  // Arms, modelled like the legs: dark outline under a coloured core, with
-  // big mitten fists so the limbs read at small size.
-  // v8: in the idle stance the guard arms sit at chest level (bodyY+14,
-  // below the mouth at bodyY+8..12), not at face height — at face height
-  // the thick orange front arm read as a long nose on the round body.
-  // All other states keep armY = bodyY+2 so attacks still read as punches.
-  const armY = f.state === 'idle' ? bodyY + 14 : bodyY + 2;
+  // Arms, BENT (shoulder -> elbow -> fist): a bent arm reads as an arm at
+  // any size, and the forearm + fist sit outside the torso silhouette with
+  // a real gap — never a straight bar across the face. The fist position
+  // still comes from the pose, so jabs extend, uppercuts rise, and the
+  // guard holds both fists at chest level.
   const reach = pose.armFront * 44;
   const up = pose.armUp ? -34 : 0;
-  const arm = (x0, y0, x1, y1, fistR) => {
+  const armBent = (sx, sy, ex, ey, fx, fy, fistR) => {
     ctx.lineCap = 'round';
     ctx.strokeStyle = f.def.dark;
     ctx.lineWidth = 11;
     ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(fx, fy);
     ctx.stroke();
     ctx.strokeStyle = f.def.body;
     ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(fx, fy);
     ctx.stroke();
     ctx.fillStyle = f.def.dark;
     ctx.beginPath();
-    ctx.arc(x1, y1, fistR, 0, Math.PI * 2);
+    ctx.arc(fx, fy, fistR, 0, Math.PI * 2);
     ctx.fill();
   };
-  arm(10 * f.facing, armY, (10 + reach) * f.facing, armY + up - pose.armFront * 4, 8.5);
-  arm(-10 * f.facing, armY + 4, (-10 - pose.armBack * 20) * f.facing, armY + 10, 8);
+  const fx = 10 + reach;
+  const fy = shoulderY + up - pose.armFront * 4;
+  const ex = (16 + fx) / 2 + 8;
+  const ey = (shoulderY + fy) / 2 + 10;
+  armBent(16 * f.facing, shoulderY, ex * f.facing, ey, fx * f.facing, fy, 8.5);
+  const bfx = 10 + pose.armBack * 22;
+  const bfy = shoulderY + 8;
+  const bex = (16 + bfx) / 2 + 8;
+  const bey = (shoulderY + 2 + bfy) / 2 + 10;
+  armBent(-16 * f.facing, shoulderY + 2, -bex * f.facing, bey, -bfx * f.facing, bfy, 8);
   // Fist glow when attacking.
   if (f.state === 'attack' && pose.armFront > 0.3) {
     ctx.fillStyle = f.def.flame;
     ctx.beginPath();
-    ctx.arc((10 + reach) * f.facing, armY + up - pose.armFront * 4, 9, 0, Math.PI * 2);
+    ctx.arc(fx * f.facing, fy, 9, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -736,6 +823,14 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
 }
 
 function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
+  // v9 re-model — three distinct masses, angular shape language.
+  //   HEAD: a faceted 8-sided ice head (34 wide) with the ice crown and
+  //     narrow glowing eye slits. TORSO: a tall angular trapezoid, broad
+  //     shoulders tapering down, faceted. LEGS: long thin legs with shard
+  //     feet. ~4 heads tall (132 units / 34 head height), cold and
+  //     imposing — the opposite body plan from Ember's compact round one.
+  // Arms attach to the torso's shoulders and are drawn BENT, clearly
+  // separate from the torso.
   const bob = f.state === 'idle' ? Math.sin(t * 0.08 + 2) * 2 : 0;
   const pose = fighterPose(f);
   const cx = xOverride === null ? f.x : xOverride;
@@ -744,22 +839,75 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.rotate(pose.lean);
   ctx.scale(scale, scale);
   if (f.state === 'down' || f.state === 'ko') {
+    // Lying flat, but still Rime: faceted head with crown at the back end,
+    // angular torso in the middle, long legs at the front.
     ctx.fillStyle = f.def.body;
     ctx.beginPath();
-    ctx.ellipse(0, -10, 52, 12, 0, 0, Math.PI * 2);
+    ctx.moveTo(-16 * f.facing, -20);
+    ctx.lineTo(16 * f.facing, -20);
+    ctx.lineTo(12 * f.facing, -4);
+    ctx.lineTo(-12 * f.facing, -4);
+    ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = COLORS.rimeOutline;
     ctx.lineWidth = 4;
     ctx.stroke();
-    ctx.fillStyle = f.def.flame;
+    // Head: faceted polygon at the back (-facing) end, far enough out
+    // that the dizzy face reads clear of the KO burst.
+    ctx.fillStyle = f.def.body;
     ctx.beginPath();
-    ctx.moveTo(40 * f.facing, -16);
-    ctx.lineTo(52 * f.facing, -8);
-    ctx.lineTo(40 * f.facing, -4);
+    ctx.moveTo(-42 * f.facing, -28);
+    ctx.lineTo(-32 * f.facing, -28);
+    ctx.lineTo(-26 * f.facing, -12);
+    ctx.lineTo(-32 * f.facing, 2);
+    ctx.lineTo(-42 * f.facing, 2);
+    ctx.lineTo(-52 * f.facing, -12);
     ctx.closePath();
     ctx.fill();
-    // Dizzy stars circling above the knocked-out fighter: the KO reads as
-    // a knockout, not a blob, at any size.
+    ctx.stroke();
+    // Crown spikes pointing back off the head.
+    ctx.fillStyle = f.def.flame;
+    ctx.beginPath();
+    ctx.moveTo(-52 * f.facing, -26);
+    ctx.lineTo(-66 * f.facing, -30);
+    ctx.lineTo(-54 * f.facing, -18);
+    ctx.lineTo(-66 * f.facing, -10);
+    ctx.lineTo(-52 * f.facing, -6);
+    ctx.closePath();
+    ctx.fill();
+    // Dizzy X eyes on the downed head.
+    ctx.strokeStyle = '#0b2a3a';
+    ctx.lineWidth = 2.5;
+    for (const ex of [-46, -36]) {
+      ctx.beginPath();
+      ctx.moveTo(ex * f.facing - 3, -15);
+      ctx.lineTo(ex * f.facing + 3, -9);
+      ctx.moveTo(ex * f.facing + 3, -15);
+      ctx.lineTo(ex * f.facing - 3, -9);
+      ctx.stroke();
+    }
+    // Long legs sticking out the front end, with shard feet.
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0b2a3a';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(14 * f.facing, -12);
+    ctx.lineTo(46 * f.facing, -6);
+    ctx.moveTo(14 * f.facing, -14);
+    ctx.lineTo(46 * f.facing, -18);
+    ctx.stroke();
+    ctx.fillStyle = f.def.flame;
+    ctx.beginPath();
+    ctx.moveTo(46 * f.facing, -12);
+    ctx.lineTo(56 * f.facing, -6);
+    ctx.lineTo(46 * f.facing, -2);
+    ctx.closePath();
+    ctx.moveTo(46 * f.facing, -20);
+    ctx.lineTo(56 * f.facing, -18);
+    ctx.lineTo(46 * f.facing, -14);
+    ctx.closePath();
+    ctx.fill();
+    // Dizzy stars circling above the knocked-out fighter.
     for (let i = 0; i < 3; i += 1) {
       const sx = -18 + i * 18;
       const sy = -32 + Math.sin(t * 0.15 + i * 2.1) * 3;
@@ -778,8 +926,6 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     return;
   }
   // Cold glow aura: Rime must read as ice against the dark sky.
-  // v7 clarity: a wider halo, so the blue fighter separates from the dark
-  // stage at any size.
   const aura = ctx.createRadialGradient(0, -56, 6, 0, -56, 90);
   aura.addColorStop(0, COLORS.rimeGlow);
   aura.addColorStop(1, 'rgba(127,212,255,0)');
@@ -787,10 +933,13 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.beginPath();
   ctx.arc(0, -56, 90, 0, Math.PI * 2);
   ctx.fill();
-  const crouch = pose.crouch * 18;
-  const top = -112 + bob - crouch * 0.5;
-  // Legs: modelled, not sticks — a dark outline under a coloured core,
-  // with a shard foot at the end of each.
+  const drop = pose.crouch * 9;
+  const headY = -96 + bob - drop;
+  const torsoTop = headY + 28;
+  const torsoBot = -34 - drop * 0.8;
+  const shoulderY = -70 - drop;
+  // Legs: long and thin, modelled like before — a dark outline under a
+  // coloured core, with a shard foot at the end of each.
   const legSwing = pose.legFront * 30;
   const leg = (x0, y0, x1, y1) => {
     ctx.lineCap = 'round';
@@ -814,20 +963,20 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.closePath();
     ctx.fill();
   };
-  leg(-8, -34 - crouch * 0.4, -12 - legSwing * 0.3, 0);
-  leg(8, -34 - crouch * 0.4, 12 + legSwing, -2);
-  // Body: tall angular shard, shaded top-to-bottom (pale crown to deep
-  // base) instead of a flat fill, with a dark rim for separation.
-  const bodyGrad = ctx.createLinearGradient(0, top, 0, -34 - crouch * 0.4);
+  leg(-9, torsoBot, -12 - legSwing * 0.3, 0);
+  leg(9, torsoBot, 12 + legSwing, -2);
+  // Torso: a tall angular trapezoid — broad straight shoulders tapering
+  // down, shaded top-to-bottom (pale crown to deep base) with a dark rim.
+  const bodyGrad = ctx.createLinearGradient(0, torsoTop, 0, torsoBot);
   bodyGrad.addColorStop(0, COLORS.rimePale);
   bodyGrad.addColorStop(0.55, f.def.body);
   bodyGrad.addColorStop(1, COLORS.rimeDeep);
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
-  ctx.moveTo(-23, top + 34);
-  ctx.lineTo(23, top + 34);
-  ctx.lineTo(15, -34 - crouch * 0.4);
-  ctx.lineTo(-15, -34 - crouch * 0.4);
+  ctx.moveTo(-26, torsoTop);
+  ctx.lineTo(26, torsoTop);
+  ctx.lineTo(16, torsoBot);
+  ctx.lineTo(-16, torsoBot);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = COLORS.rimeOutline;
@@ -837,23 +986,23 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   // crystal rather than a flat board.
   ctx.fillStyle = 'rgba(61,126,166,0.55)';
   ctx.beginPath();
-  ctx.moveTo(23, top + 34);
-  ctx.lineTo(15, -34 - crouch * 0.4);
-  ctx.lineTo(4, -34 - crouch * 0.4);
-  ctx.lineTo(10, top + 34);
+  ctx.moveTo(26, torsoTop);
+  ctx.lineTo(16, torsoBot);
+  ctx.lineTo(4, torsoBot);
+  ctx.lineTo(10, torsoTop);
   ctx.closePath();
   ctx.fill();
   // Rim light on the facing side: a cold white edge modelling the shard.
   ctx.strokeStyle = COLORS.rimCold;
   ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.moveTo(21, top + 30);
-  ctx.lineTo(14, -30 - crouch * 0.4);
+  ctx.moveTo(24 * f.facing, torsoTop + 2);
+  ctx.lineTo(15 * f.facing, torsoBot - 2);
   ctx.stroke();
   // Frost glints: tiny bright sparkles twinkling on the body.
   for (let i = 0; i < 3; i += 1) {
     const gx = -12 + i * 12;
-    const gy = top + 44 + (i % 2) * 14;
+    const gy = torsoTop + 14 + (i % 2) * 12;
     const ga = 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(t * 0.09 + i * 2.1 + f.x));
     ctx.globalAlpha = ga;
     ctx.fillStyle = '#ffffff';
@@ -865,17 +1014,17 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   // Chest facet.
   ctx.fillStyle = 'rgba(234,247,255,0.5)';
   ctx.beginPath();
-  ctx.moveTo(-23, top + 34);
-  ctx.lineTo(0, top + 34);
-  ctx.lineTo(-6, -34 - crouch * 0.4);
-  ctx.lineTo(-15, -34 - crouch * 0.4);
+  ctx.moveTo(-26, torsoTop);
+  ctx.lineTo(0, torsoTop);
+  ctx.lineTo(-6, torsoBot);
+  ctx.lineTo(-16, torsoBot);
   ctx.closePath();
   ctx.fill();
   // Snowflake emblem on the chest — one clear focal mark.
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 2;
   const sx = 0;
-  const sy = top + 16;
+  const sy = (torsoTop + torsoBot) / 2 + 2;
   for (let i = 0; i < 3; i += 1) {
     const a = (i * Math.PI) / 3;
     ctx.beginPath();
@@ -883,101 +1032,161 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.lineTo(sx + Math.cos(a) * 9, sy + Math.sin(a) * 9);
     ctx.stroke();
   }
-  // Icicle shoulders — bigger, so the silhouette stays angular. v7 clarity:
-  // longer and wider, so Rime's shoulders read as ice spikes at any size.
+  // Icicle shoulders — angular spikes off the torso's top corners, so the
+  // silhouette stays angular.
   ctx.fillStyle = f.def.flame;
   for (const s of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(s * 23, top + 36);
-    ctx.lineTo(s * 42, top + 64);
-    ctx.lineTo(s * 14, top + 64);
+    ctx.moveTo(s * 26, torsoTop);
+    ctx.lineTo(s * 42, torsoTop + 24);
+    ctx.lineTo(s * 14, torsoTop + 24);
     ctx.closePath();
     ctx.fill();
   }
-  // Pointed crown — short spikes: a crown, not a zigzag that swallows the
-  // whole silhouette (and on the title screen it must not merge with the sun).
-  // v7 clarity: taller spikes, so the crown is Rime's unmistakable signature
-  // against Ember's flame crest.
-  ctx.fillStyle = f.def.flame;
+  // Neck band: a dark shadow between chin and torso, so the head/torso
+  // break reads as a neck, not a fused board.
+  ctx.fillStyle = '#0b2a3a';
   ctx.beginPath();
-  ctx.moveTo(-14, top + 36);
-  ctx.lineTo(-7, top + 2);
-  ctx.lineTo(0, top + 36);
-  ctx.lineTo(7, top - 6);
-  ctx.lineTo(14, top + 36);
+  roundRect(ctx, -10, headY + 16, 20, 12, 4);
+  ctx.fill();
+  // Head: a faceted 8-sided ice head, shaded pale-to-deep, bold outline.
+  const headGrad = ctx.createLinearGradient(0, headY - 16, 0, headY + 18);
+  headGrad.addColorStop(0, COLORS.rimePale);
+  headGrad.addColorStop(0.55, f.def.body);
+  headGrad.addColorStop(1, COLORS.rimeDeep);
+  ctx.fillStyle = headGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, headY - 16);
+  ctx.lineTo(13, headY - 11);
+  ctx.lineTo(17, headY);
+  ctx.lineTo(11, headY + 13);
+  ctx.lineTo(0, headY + 18);
+  ctx.lineTo(-11, headY + 13);
+  ctx.lineTo(-17, headY);
+  ctx.lineTo(-13, headY - 11);
   ctx.closePath();
   ctx.fill();
-  // Eyes: pale, glowing slits with dark pupils — cold and readable. v7
-  // clarity: bigger slits with a soft glow behind them, so the face reads
-  // on the cover.
-  ctx.fillStyle = 'rgba(234,247,255,0.4)';
-  const eyeX = 8 * f.facing;
+  ctx.strokeStyle = COLORS.rimeOutline;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // Rim light on the facing side of the head: a short stroke tucked
+  // INSIDE the head's facet edge — a line on or outside the outline
+  // reads as a white bar stuck to the face.
+  ctx.strokeStyle = COLORS.rimCold;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.ellipse(eyeX - 9, top + 52, 8, 5, 0, 0, Math.PI * 2);
-  ctx.ellipse(eyeX + 7, top + 52, 8, 5, 0, 0, Math.PI * 2);
+  ctx.moveTo(12 * f.facing, headY - 9);
+  ctx.lineTo(13 * f.facing, headY + 6);
+  ctx.stroke();
+  // Pointed crown — tall spikes growing from the head's top edge, Rime's
+  // unmistakable signature against Ember's flame crest.
+  ctx.fillStyle = f.def.flame;
+  ctx.beginPath();
+  ctx.moveTo(-14, headY - 14);
+  ctx.lineTo(-7, headY - 36);
+  ctx.lineTo(0, headY - 14);
+  ctx.lineTo(7, headY - 32);
+  ctx.lineTo(14, headY - 14);
+  ctx.closePath();
+  ctx.fill();
+  // Eyes: pale, glowing slits with dark pupils — cold and readable. The
+  // face lives on the head only, well above the arms. The whole eye block
+  // is clipped to the head polygon: the outer eye sits close to the
+  // head's edge, and anything unclipped (glow or slit) bleeds past the
+  // silhouette and reads as a white blob stuck to the face.
+  const eyeX = 8 * f.facing;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, headY - 16);
+  ctx.lineTo(13, headY - 11);
+  ctx.lineTo(17, headY);
+  ctx.lineTo(11, headY + 13);
+  ctx.lineTo(0, headY + 18);
+  ctx.lineTo(-11, headY + 13);
+  ctx.lineTo(-17, headY);
+  ctx.lineTo(-13, headY - 11);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(234,247,255,0.4)';
+  ctx.beginPath();
+  ctx.ellipse(eyeX - 9, headY + 2, 8, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(eyeX + 7, headY + 2, 8, 5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#eaf7ff';
   ctx.beginPath();
-  ctx.ellipse(eyeX - 9, top + 52, 6.5, 3.5, 0, 0, Math.PI * 2);
-  ctx.ellipse(eyeX + 7, top + 52, 6.5, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(eyeX - 9, headY + 2, 6.5, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(eyeX + 7, headY + 2, 6.5, 3.5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#0b2a3a';
   ctx.beginPath();
-  ctx.arc(eyeX - 7, top + 52, 2.2, 0, Math.PI * 2);
-  ctx.arc(eyeX + 9, top + 52, 2.2, 0, Math.PI * 2);
+  ctx.arc(eyeX - 7, headY + 2, 2.2, 0, Math.PI * 2);
+  ctx.arc(eyeX + 9, headY + 2, 2.2, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
   // Mouth: a thin cold line — a fighter's face, not a blank shard. It
   // opens into a gasp when Rime is hit or launched.
   const hurt = f.state === 'hit' || f.state === 'launched';
   if (hurt) {
     ctx.fillStyle = '#0b2a3a';
     ctx.beginPath();
-    ctx.ellipse(eyeX, top + 66, 5, 6.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(eyeX, headY + 14, 5, 6.5, 0, 0, Math.PI * 2);
     ctx.fill();
   } else {
     ctx.strokeStyle = '#0b2a3a';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(eyeX - 8, top + 68);
-    ctx.lineTo(eyeX + 8, top + 68);
+    ctx.moveTo(eyeX - 8, headY + 14);
+    ctx.lineTo(eyeX + 8, headY + 14);
     ctx.stroke();
   }
-  // Arms: long limbs, modelled like the legs — dark outline under a coloured
-  // core, with shard hands.
-  const armY = top + 52;
+  // Arms: long limbs, BENT like Ember's — dark outline under a coloured
+  // core, with shard hands. The forearm + hand sit outside the torso
+  // silhouette with a real gap; the fist position still comes from the
+  // pose, so jabs extend and uppercuts rise.
   const reach = pose.armFront * 52;
   const up = pose.armUp ? -40 : 0;
-  const arm = (x0, y0, x1, y1) => {
+  const armBent = (sx, sy, ex, ey, fx, fy) => {
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#0b2a3a';
     ctx.lineWidth = 10;
     ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(fx, fy);
     ctx.stroke();
     ctx.strokeStyle = f.def.body;
     ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(fx, fy);
     ctx.stroke();
   };
-  arm(12 * f.facing, armY, (12 + reach) * f.facing, armY + up - pose.armFront * 4);
-  arm(-12 * f.facing, armY + 4, (-12 - pose.armBack * 24) * f.facing, armY + 10);
+  const fx = 12 + reach;
+  const fy = shoulderY + up - pose.armFront * 4;
+  const ex = (22 + fx) / 2 + 8;
+  const ey = (shoulderY + fy) / 2 + 10;
+  armBent(22 * f.facing, shoulderY, ex * f.facing, ey, fx * f.facing, fy);
+  const bfx = 12 + pose.armBack * 24;
+  const bfy = shoulderY + 6;
+  const bex = (22 + bfx) / 2 + 8;
+  const bey = (shoulderY + 2 + bfy) / 2 + 10;
+  armBent(-22 * f.facing, shoulderY + 2, -bex * f.facing, bey, -bfx * f.facing, bfy);
+  // Shard hand on the front fist.
   ctx.fillStyle = f.def.flame;
   ctx.beginPath();
-  ctx.moveTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 - 11);
-  ctx.lineTo((12 + reach + 9) * f.facing, armY + up - pose.armFront * 4);
-  ctx.lineTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 + 11);
+  ctx.moveTo(fx * f.facing, fy - 11);
+  ctx.lineTo((fx + 9) * f.facing, fy);
+  ctx.lineTo(fx * f.facing, fy + 11);
   ctx.closePath();
   ctx.fill();
-  // Shard hand when attacking.
+  // Bigger shard hand when attacking.
   if (f.state === 'attack' && pose.armFront > 0.3) {
     ctx.fillStyle = f.def.flame;
     ctx.beginPath();
-    ctx.moveTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 - 14);
-    ctx.lineTo((12 + reach + 12) * f.facing, armY + up - pose.armFront * 4);
-    ctx.lineTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 + 14);
+    ctx.moveTo(fx * f.facing, fy - 14);
+    ctx.lineTo((fx + 12) * f.facing, fy);
+    ctx.lineTo(fx * f.facing, fy + 14);
     ctx.closePath();
     ctx.fill();
   }
@@ -985,6 +1194,7 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   if (f.flash > 0) drawFlash(ctx, f, 38, 150);
   if (f.state === 'block' || f.state === 'blockstun') drawShield(ctx, f);
 }
+
 
 function drawFlash(ctx, f, w, h) {
   ctx.save();
