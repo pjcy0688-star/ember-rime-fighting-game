@@ -535,6 +535,9 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   if (f.state === 'down' || f.state === 'ko') {
     // Lying flat, but still Ember: round head with crest and dizzy face
     // at the back end, round torso in the middle, short legs at the front.
+    // Drawn 1.35x so the fallen body reads as a character, not a small
+    // blob half-hidden by the KO burst — the burst must frame it, not hide it.
+    ctx.scale(1.35, 1.35);
     ctx.fillStyle = f.def.body;
     ctx.beginPath();
     ctx.ellipse(2, -11, 22, 10, 0, 0, Math.PI * 2);
@@ -841,6 +844,9 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   if (f.state === 'down' || f.state === 'ko') {
     // Lying flat, but still Rime: faceted head with crown at the back end,
     // angular torso in the middle, long legs at the front.
+    // Drawn 1.35x so the fallen body reads as a character, not a small
+    // blob half-hidden by the KO burst — the burst must frame it, not hide it.
+    ctx.scale(1.35, 1.35);
     ctx.fillStyle = f.def.body;
     ctx.beginPath();
     ctx.moveTo(-16 * f.facing, -20);
@@ -1297,60 +1303,80 @@ function drawFighter(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
 function drawProjectile(ctx, p, t) {
   const flick = Math.sin(t * 0.6 + p.x * 0.05) * 2;
   if (p.owner === 0) {
-    // Ember Burst: a big rolling fireball with a flame trail — it must be
-    // unmistakable at contact-sheet size.
+    // Ember Burst: a big rolling fireball with a long flame trail — it must
+    // be unmistakable as a ranged projectile at contact-sheet size, not a
+    // spark near the hand. Drawn size only; speed, range, damage, hitbox
+    // are untouched.
     const dir = Math.sign(p.vx) || 1;
-    for (let i = 1; i <= 4; i += 1) {
-      const tx = p.x - dir * i * 15;
-      const tr = 13 - i * 3;
-      ctx.fillStyle = `rgba(255,${145 - i * 28},42,${0.55 - i * 0.12})`;
+    for (let i = 1; i <= 6; i += 1) {
+      const tx = p.x - dir * i * 18;
+      const tr = 19 - i * 3;
+      ctx.fillStyle = `rgba(255,${150 - i * 22},42,${0.6 - i * 0.09})`;
       ctx.beginPath();
       ctx.arc(tx, p.y + flick * 0.4, Math.max(3, tr), 0, Math.PI * 2);
       ctx.fill();
     }
-    const g = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 30);
+    // Outer glow: a wide faint halo so the ball pops off the dark stage.
+    const halo = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, 62);
+    halo.addColorStop(0, 'rgba(255,150,60,0.5)');
+    halo.addColorStop(1, 'rgba(255,90,42,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 62, 0, Math.PI * 2);
+    ctx.fill();
+    const g = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 46);
     g.addColorStop(0, '#fff3c4');
     g.addColorStop(0.45, COLORS.fire);
     g.addColorStop(1, 'rgba(255,90,42,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 28 + flick, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 44 + flick, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fff3c4';
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // Frost Shard: a big spinning ice diamond with a pale halo and trail.
+    // Frost Shard: a big sharp spinning ice diamond with a pale halo and
+    // a trail of small diamonds — clearly a travelling projectile, not a
+    // glint. Drawn size only; speed, range, damage, hitbox are untouched.
     const dir = Math.sign(p.vx) || 1;
-    ctx.fillStyle = 'rgba(159,224,255,0.35)';
-    ctx.beginPath();
-    ctx.arc(p.x - dir * 22, p.y, 12, 0, Math.PI * 2);
-    ctx.fill();
-    const halo = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 30);
-    halo.addColorStop(0, 'rgba(234,247,255,0.85)');
+    for (let i = 1; i <= 3; i += 1) {
+      const tx = p.x - dir * i * 26;
+      const ts = 12 - i * 3;
+      ctx.fillStyle = `rgba(159,224,255,${0.5 - i * 0.12})`;
+      ctx.beginPath();
+      ctx.moveTo(tx, p.y - ts);
+      ctx.lineTo(tx + ts * 0.6, p.y);
+      ctx.lineTo(tx, p.y + ts);
+      ctx.lineTo(tx - ts * 0.6, p.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const halo = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 48);
+    halo.addColorStop(0, 'rgba(234,247,255,0.9)');
     halo.addColorStop(1, 'rgba(127,212,255,0)');
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 30, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 48, 0, Math.PI * 2);
     ctx.fill();
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(Math.sin(t * 0.2) * 0.4);
     ctx.fillStyle = COLORS.rimeShard;
     ctx.beginPath();
-    ctx.moveTo(0, -28);
-    ctx.lineTo(17, 0);
-    ctx.lineTo(0, 28);
-    ctx.lineTo(-17, 0);
+    ctx.moveTo(0, -42);
+    ctx.lineTo(26, 0);
+    ctx.lineTo(0, 42);
+    ctx.lineTo(-26, 0);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = COLORS.rimeBody;
     ctx.beginPath();
-    ctx.moveTo(0, -17);
-    ctx.lineTo(9, 0);
-    ctx.lineTo(0, 17);
-    ctx.lineTo(-9, 0);
+    ctx.moveTo(0, -26);
+    ctx.lineTo(14, 0);
+    ctx.lineTo(0, 26);
+    ctx.lineTo(-14, 0);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -1497,16 +1523,16 @@ function drawBanner(ctx, world, t) {
   ctx.translate(WIDTH / 2, 300);
   ctx.scale(scale, scale);
   ctx.textAlign = 'center';
-  ctx.font = 'bold 84px system-ui, sans-serif';
+  ctx.font = 'bold 96px system-ui, sans-serif';
   ctx.lineWidth = 10;
   ctx.strokeStyle = 'rgba(10,14,20,0.85)';
   ctx.strokeText(text, 0, 0);
   ctx.fillStyle = COLORS.banner;
   ctx.fillText(text, 0, 0);
   if (sub) {
-    ctx.font = '22px system-ui, sans-serif';
+    ctx.font = 'bold 28px system-ui, sans-serif';
     ctx.fillStyle = COLORS.text;
-    ctx.fillText(sub, 0, 44);
+    ctx.fillText(sub, 0, 50);
   }
   ctx.restore();
 }
@@ -1616,12 +1642,20 @@ export function drawGame(ctx, world, t, paused) {
   drawStage(ctx, t);
   for (const p of world.projectiles) drawProjectile(ctx, p, t);
   const [a, b] = world.fighters;
-  drawFighter(ctx, a, t);
-  drawFighter(ctx, b, t);
+  // A downed / KO fighter is drawn AFTER the particles: the KO burst
+  // (rings and shards) must frame the fallen body, not bury it. With the
+  // burst on top, the loser's torso vanishes under the explosion and only
+  // the head and feet read; drawn on top, the whole fallen character reads.
+  for (const f of [a, b]) {
+    if (f.state !== 'down' && f.state !== 'ko') drawFighter(ctx, f, t);
+  }
   // Front snowfall: larger, brighter flakes drifting past the fighters —
   // the second snow layer, for depth. Sparks still draw on top.
   drawSnowfall(ctx, t + 500, 22, 2.4, 0.5, 1.4);
   drawParticles(ctx, world.particles);
+  for (const f of [a, b]) {
+    if (f.state === 'down' || f.state === 'ko') drawFighter(ctx, f, t);
+  }
   ctx.restore();
   if (world.phase === 'title') {
     drawTitle(ctx, world, t);
