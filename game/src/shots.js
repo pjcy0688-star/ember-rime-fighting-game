@@ -61,7 +61,16 @@ function stagePlay(world, input) {
   b.state = 'launched';
   b.attack = null;
   b.blockFlash = 0;
-  b.y = CONFIG.GROUND_Y - 110; // airborne, clearly above Ember's fist
+  // v16: Rime staged HIGHER, with a visible gap between the impact and
+  // Rime's feet. The hit burst and the big shockwave ring reach up to
+  // about y 425 (burst centre GROUND_Y-100, ring r ~69 after 6 updates),
+  // so feet at GROUND_Y-230 (= 390) leave ~35px of clear sky between the
+  // ring's top edge and Rime's feet, and ~65px to the star burst. Before
+  // (GROUND_Y-110) Rime's feet sat inside the burst and the three
+  // elements piled up vertically; now the launch reads as an arc —
+  // Ember below, burst at the fist, Rime airborne above it. Staging
+  // only; the in-game uppercut launch is untouched.
+  b.y = CONFIG.GROUND_Y - 230; // airborne, clearly above Ember's fist
   b.vy = 0;
   // The frozen frame is the moment of impact: Rime flashes white, the same
   // 6-frame hit flash combat.js sets on a real hit. v11: without this the
