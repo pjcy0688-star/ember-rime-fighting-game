@@ -1,0 +1,192 @@
+// Staged screenshot scenes and a headless self-test.
+// ?shot=start|play|special|ko&seed=N stages one exact frame of the real game and
+// sets window.__shotReady once it is drawn. ?selftest=1 plays a scripted match
+// with no rendering and reports the outcome in window.__testResult.
+import { CONFIG } from './config.js';
+import { createRng } from './random.js';
+import { feedKey } from './input.js';
+import { startMatch, stepWorld } from './world.js';
+import { spawnSparks, spawnDust } from './particles.js';
+
+function runFrames(world, input, count, script) {
+  for (let i = 0; i < count; i += 1) {
+    if (script) script(i, input);
+    stepWorld(world, input, null);
+  }
+}
+
+function stagePlay(world, input) {
+  startMatch(world);
+  runFrames(world, input, 100, null); // intro: ROUND 1 -> FIGHT!
+  runFrames(world, input, 150, (f, inp) => {
+    // Ember walks in and pokes; Rime walks in, jabs, then sweeps.
+    feedKey(inp, 'KeyD', f >= 0 && f < 60);
+    if (f === 30 || f === 55) feedKey(inp, 'KeyF', true);
+    feedKey(inp, 'ArrowLeft', f >= 0 && f < 70);
+    if (f === 45) feedKey(inp, 'Comma', true);
+    if (f === 100) feedKey(inp, 'Period', true);
+    feedKey(inp, 'ArrowDown', f >= 120);
+  });
+  const [a, b] = world.fighters;
+  // Freeze a readable mid-fight: Ember mid-sweep, Rime on the back foot.
+  a.hp = 62;
+  b.hp = 78;
+  a.roundsWon = 1;
+  world.timer = 41 * 60;
+  a.state = 'attack';
+  a.attack = 'sweep';
+  a.attackFrame = 10; // inside the active window: the leg is out
+  a.attackHasHit = false;
+  b.state = 'idle';
+  b.attack = null;
+  b.blockFlash = 0;
+  const midX = (a.x + b.x) / 2;
+  spawnSparks(world.particles, midX, CONFIG.GROUND_Y - 60, '#ffb347', 8, 3);
+}
+
+function stageSpecial(world, input) {
+  startMatch(world);
+  world.fighters[0].meter = 100;
+  runFrames(world, input, 100, null); // intro
+  runFrames(world, input, 45, (f, inp) => {
+    if (f === 5) feedKey(inp, 'KeyT', true);
+    feedKey(inp, 'ArrowDown', f >= 18);
+  });
+  const [a, b] = world.fighters;
+  // Freeze the fireball mid-flight, clear of the campfire, with Rime blocking.
+  a.x = 430;
+  b.x = 830;
+  world.projectiles.length = 0;
+  world.projectiles.push({
+    x: 520,
+    y: CONFIG.GROUND_Y - 62,
+    vx: 9,
+    width: 26,
+    height: 26,
+    owner: 0,
+    move: a.def.moves.special,
+    life: 240,
+  });
+  spawnSparks(world.particles, 492, CONFIG.GROUND_Y - 62, '#ff7a2a', 6, 2);
+  a.meter = 75; // the special cost 25
+  b.state = 'block';
+  b.blockFlash = 10;
+  b.hp = 84;
+  a.hp = 100;
+  world.timer = 52 * 60;
+  spawnSparks(world.particles, b.x - 30, CONFIG.GROUND_Y - 60, '#d8f4ff', 8, 3);
+}
+
+function stageKo(world) {
+  startMatch(world);
+  const [a, b] = world.fighters;
+  world.phase = 'roundEnd';
+  world.phaseFrame = 60;
+  world.round = 2;
+  a.roundsWon = 2;
+  b.roundsWon = 0;
+  a.hp = 41;
+  b.hp = 0;
+  // The winner stands over the downed loser.
+  a.x = 780;
+  a.facing = 1;
+  a.state = 'win';
+  a.stateFrame = 0;
+  b.state = 'ko';
+  b.stateFrame = 0;
+  world.timer = 12 * 60;
+  world.banner = { text: 'K.O.', sub: 'EMBER WINS', frames: 99999 };
+  spawnDust(world.particles, b.x, CONFIG.GROUND_Y, 16);
+  spawnSparks(world.particles, b.x, CONFIG.GROUND_Y - 50, '#ffb347', 10, 4);
+}
+
+export function applyShot(world, input) {
+  const params = new URLSearchParams(window.location.search);
+  const shot = params.get('shot');
+  if (!shot) return null;
+  const seed = Number(params.get('seed') || '1');
+  if (shot === 'start') {
+    // Title screen: the world's default phase, fighters posed at their marks.
+  } else if (shot === 'play') {
+    stagePlay(world, input);
+  } else if (shot === 'special') {
+    stageSpecial(world, input);
+  } else if (shot === 'ko') {
+    stageKo(world);
+  } else {
+    return null;
+  }
+  return shot;
+}
+
+// Play a whole scripted match with no rendering. Returns a summary the test
+// harness reads from window.__testResult.
+export function runSelfTest(world, input) {
+  const rng = createRng(20261129);
+  startMatch(world);
+  let frames = 0;
+  let hitsSeen = 0;
+  let blocksSeen = 0;
+  let specialsSeen = 0;
+  let lastHp = [100, 100];
+  const maxFrames = 30000;
+  while (world.phase !== 'matchEnd' && frames < maxFrames) {
+    const [a, b] = world.fighters;
+    const dist = Math.abs(a.x - b.x);
+    // Simple scripted play: close the distance, then trade moves.
+    for (let p = 0; p < 2; p += 1) {
+      const me = world.fighters[p];
+      const foe = world.fighters[1 - p];
+      const toward = foe.x > me.x ? 1 : -1;
+      const leftKey = p === 0 ? 'KeyA' : 'ArrowLeft';
+      const rightKey = p === 0 ? 'KeyD' : 'ArrowRight';
+      const jabKey = p === 0 ? 'KeyF' : 'Comma';
+      const sweepKey = p === 0 ? 'KeyG' : 'Period';
+      const heavyKey = p === 0 ? 'KeyH' : 'Slash';
+      const specialKey = p === 0 ? 'KeyT' : 'Quote';
+      const blockKey = p === 0 ? 'KeyS' : 'ArrowDown';
+      const jumpKey = p === 0 ? 'KeyW' : 'ArrowUp';
+      if (world.phase !== 'fight') {
+        feedKey(input, leftKey, false);
+        feedKey(input, rightKey, false);
+        feedKey(input, blockKey, false);
+        continue;
+      }
+      const closing = dist > 90;
+      feedKey(input, toward > 0 ? rightKey : leftKey, closing);
+      feedKey(input, toward > 0 ? leftKey : rightKey, false);
+      const roll = rng();
+      if (!closing && roll < 0.06) {
+        const pick = rng();
+        if (pick < 0.4) feedKey(input, jabKey, true);
+        else if (pick < 0.65) feedKey(input, sweepKey, true);
+        else if (pick < 0.8) feedKey(input, heavyKey, true);
+        else if (me.meter >= 25) feedKey(input, specialKey, true);
+      } else if (roll < 0.015) {
+        feedKey(input, jumpKey, true);
+      }
+      feedKey(input, blockKey, !closing && roll >= 0.06 && roll < 0.1);
+    }
+    const hpBefore = [world.fighters[0].hp, world.fighters[1].hp];
+    stepWorld(world, input, null);
+    for (let p = 0; p < 2; p += 1) {
+      if (world.fighters[p].hp < lastHp[p]) hitsSeen += 1;
+      if (world.fighters[p].hp < hpBefore[p] && world.fighters[p].state === 'blockstun') {
+        blocksSeen += 1;
+      }
+    }
+    specialsSeen = world.projectiles.length > 0 ? specialsSeen + 1 : specialsSeen;
+    lastHp = [world.fighters[0].hp, world.fighters[1].hp];
+    frames += 1;
+  }
+  return {
+    frames,
+    finished: world.phase === 'matchEnd',
+    winner: world.matchWinner === null ? null : world.fighters[world.matchWinner].def.id,
+    roundsWon: [world.fighters[0].roundsWon, world.fighters[1].roundsWon],
+    finalHp: [world.fighters[0].hp, world.fighters[1].hp],
+    hitsSeen,
+    blocksSeen,
+    specialsSeen,
+  };
+}
