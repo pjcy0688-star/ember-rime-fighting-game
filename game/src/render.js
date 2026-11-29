@@ -546,17 +546,22 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     // at the back end, round torso in the middle, short legs at the front.
     // Drawn 1.35x so the fallen body reads as a character, not a small
     // blob half-hidden by the KO burst — the burst must frame it, not hide it.
+    // Filled in the dark shade, not the bright body colour: at
+    // contact-sheet scale the bright orange washes into the pale ice and
+    // the downed fighter vanished, leaving only the burst. The dark fill,
+    // bold outline, white X eyes and solid dizzy stars keep the fallen
+    // fighter readable as a fighter when the screenshot is shrunk.
     ctx.scale(1.35, 1.35);
-    ctx.fillStyle = f.def.body;
+    ctx.fillStyle = f.def.dark;
     ctx.beginPath();
     ctx.ellipse(2, -11, 22, 10, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = COLORS.emberOutline;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 6;
     ctx.stroke();
     // Head: round, at the back (-facing) end, far enough out that the
     // dizzy face reads clear of the KO burst.
-    ctx.fillStyle = f.def.body;
+    ctx.fillStyle = f.def.dark;
     ctx.beginPath();
     ctx.arc(-40 * f.facing, -12, 17, 0, Math.PI * 2);
     ctx.fill();
@@ -569,9 +574,10 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.quadraticCurveTo(-64 * f.facing, -4, -50 * f.facing, -4);
     ctx.closePath();
     ctx.fill();
-    // Dizzy X eyes on the downed head.
-    ctx.strokeStyle = '#1c1c1c';
-    ctx.lineWidth = 2.5;
+    // Dizzy X eyes on the downed head: white on the dark fill, so they
+    // read at small scale (dark eyes on the dark fill would vanish).
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
     for (const ex of [-44, -34]) {
       ctx.beginPath();
       ctx.moveTo(ex * f.facing - 3, -15);
@@ -596,18 +602,19 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.ellipse(46 * f.facing, -17, 7, 4, 0, 0, Math.PI * 2);
     ctx.fill();
     // Dizzy stars circling above the knocked-out fighter: the KO reads as
-    // a knockout, not a blob, at any size.
+    // a knockout, not a blob, at any size. Solid white and bigger than
+    // before — the old pulsing faint stars vanished at contact-sheet scale.
     for (let i = 0; i < 3; i += 1) {
       const sx = -18 + i * 18;
       const sy = -36 + Math.sin(t * 0.15 + i * 2.1) * 3;
-      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 0.2 + i * 2.4);
+      ctx.globalAlpha = 1;
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(sx - 5, sy);
-      ctx.lineTo(sx + 5, sy);
-      ctx.moveTo(sx, sy - 5);
-      ctx.lineTo(sx, sy + 5);
+      ctx.moveTo(sx - 7, sy);
+      ctx.lineTo(sx + 7, sy);
+      ctx.moveTo(sx, sy - 7);
+      ctx.lineTo(sx, sy + 7);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -896,8 +903,13 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     // angular torso in the middle, long legs at the front.
     // Drawn 1.35x so the fallen body reads as a character, not a small
     // blob half-hidden by the KO burst — the burst must frame it, not hide it.
+    // Filled in the dark shade, not the light body colour: at
+    // contact-sheet scale the light ice-blue (#7fd4ff) washes into the pale
+    // ice (#bfe3f2) and the downed fighter vanished, leaving only the burst.
+    // The dark fill, bold outline, white X eyes and solid dizzy stars keep
+    // the fallen fighter readable as a fighter when the screenshot is shrunk.
     ctx.scale(1.35, 1.35);
-    ctx.fillStyle = f.def.body;
+    ctx.fillStyle = f.def.dark;
     ctx.beginPath();
     ctx.moveTo(-16 * f.facing, -20);
     ctx.lineTo(16 * f.facing, -20);
@@ -906,11 +918,11 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = COLORS.rimeOutline;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 6;
     ctx.stroke();
     // Head: faceted polygon at the back (-facing) end, far enough out
     // that the dizzy face reads clear of the KO burst.
-    ctx.fillStyle = f.def.body;
+    ctx.fillStyle = f.def.dark;
     ctx.beginPath();
     ctx.moveTo(-42 * f.facing, -28);
     ctx.lineTo(-32 * f.facing, -28);
@@ -931,9 +943,10 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.lineTo(-52 * f.facing, -6);
     ctx.closePath();
     ctx.fill();
-    // Dizzy X eyes on the downed head.
-    ctx.strokeStyle = '#0b2a3a';
-    ctx.lineWidth = 2.5;
+    // Dizzy X eyes on the downed head: white on the dark fill, so they
+    // read at small scale (dark eyes on the dark fill would vanish).
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
     for (const ex of [-46, -36]) {
       ctx.beginPath();
       ctx.moveTo(ex * f.facing - 3, -15);
@@ -963,18 +976,20 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.lineTo(46 * f.facing, -14);
     ctx.closePath();
     ctx.fill();
-    // Dizzy stars circling above the knocked-out fighter.
+    // Dizzy stars circling above the knocked-out fighter. Solid white and
+    // bigger than before — the old pulsing faint stars vanished at
+    // contact-sheet scale.
     for (let i = 0; i < 3; i += 1) {
       const sx = -18 + i * 18;
       const sy = -32 + Math.sin(t * 0.15 + i * 2.1) * 3;
-      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 0.2 + i * 2.4);
+      ctx.globalAlpha = 1;
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(sx - 5, sy);
-      ctx.lineTo(sx + 5, sy);
-      ctx.moveTo(sx, sy - 5);
-      ctx.lineTo(sx, sy + 5);
+      ctx.moveTo(sx - 7, sy);
+      ctx.lineTo(sx + 7, sy);
+      ctx.moveTo(sx, sy - 7);
+      ctx.lineTo(sx, sy + 7);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
