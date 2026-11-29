@@ -15,6 +15,25 @@ function runFrames(world, input, count, script) {
   }
 }
 
+function stageStart(world) {
+  // Title cover: attack vs defense. Ember casts a fireball, Rime blocks —
+  // the cover shows what the fighters DO, not two mannequins standing
+  // still. Staging only: the ?shot=start frame never steps the world, and
+  // startMatch resets both fighters to idle, so a real match is untouched.
+  // Ember's special pose (fighterPose: armFront 0.7, lean in) extends the
+  // front arm; titleCast makes drawEmber put a forming fireball in the
+  // fist. Rime's block pose (arms up, crouch) plus drawShield gives the
+  // blue shield in front — the shield is drawn at the title position and
+  // scale by drawShield's xOverride/shieldScale threading.
+  const [a, b] = world.fighters;
+  a.state = 'attack';
+  a.attack = 'special';
+  a.attackFrame = 14; // Ember's special startup: the cast is under way
+  a.titleCast = true;
+  b.state = 'block';
+  b.blockFlash = 10;
+}
+
 function stagePlay(world, input) {
   startMatch(world);
   runFrames(world, input, 100, null); // intro: ROUND 1 -> FIGHT!
@@ -137,7 +156,9 @@ export function applyShot(world, input) {
   if (!shot) return null;
   const seed = Number(params.get('seed') || '1');
   if (shot === 'start') {
-    // Title screen: the world's default phase, fighters posed at their marks.
+    // Title screen: the world's default phase, fighters posed at their
+    // marks in signature poses (Ember casting, Rime blocking).
+    stageStart(world);
   } else if (shot === 'play') {
     stagePlay(world, input);
   } else if (shot === 'special') {
