@@ -86,6 +86,21 @@ export function consumeBufferedMove(input, player) {
   return input.buffer.splice(i, 1)[0].action;
 }
 
+// Throw: jab + sweep pressed together (within 2 frames) by one player.
+// Consumes both buffered presses and returns 'throw'; leaves the buffer
+// untouched when the two were not pressed together.
+export function consumeThrow(input, player) {
+  const jab = input.buffer.findIndex((b) => b.player === player && b.action === 'jab');
+  const sweep = input.buffer.findIndex((b) => b.player === player && b.action === 'sweep');
+  if (jab === -1 || sweep === -1) return null;
+  if (Math.abs(input.buffer[jab].frame - input.buffer[sweep].frame) > 2) return null;
+  const later = Math.max(jab, sweep);
+  const earlier = Math.min(jab, sweep);
+  input.buffer.splice(later, 1);
+  input.buffer.splice(earlier, 1);
+  return 'throw';
+}
+
 export function isHeld(input, player, action) {
   return input.held[player].has(action);
 }
