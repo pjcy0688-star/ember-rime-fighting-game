@@ -727,6 +727,7 @@ function drawTitle(ctx, world, t) {
     ['Sweep', 'G', '.'],
     ['Uppercut', 'H', '/'],
     ['Fireball', 'T', '’'],
+    ['Throw', 'F+G', ',+.'],
   ];
   ctx.font = '18px system-ui, sans-serif';
   const x0 = WIDTH / 2 - 260;
