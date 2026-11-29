@@ -44,6 +44,11 @@ function stagePlay(world, input) {
   b.blockFlash = 0;
   b.y = CONFIG.GROUND_Y - 110; // airborne, clearly above Ember's fist
   b.vy = 0;
+  // The frozen frame is the moment of impact: Rime flashes white, the same
+  // 6-frame hit flash combat.js sets on a real hit. v11: without this the
+  // staged shot shows no flash at all (flash is 0 here), so the impact
+  // reads soft. Staging only — it never runs in a real match.
+  b.flash = 6;
   const midX = (a.x + b.x) / 2;
   spawnSparks(world.particles, midX, CONFIG.GROUND_Y - 100, '#ffb347', 16, 4);
   // Impact ring: the launch lands a visible shockwave that reads at small size.
