@@ -71,11 +71,15 @@ function stageSpecial(world, input) {
   });
   const [a, b] = world.fighters;
   // Freeze the fireball mid-flight, clear of the campfire, with Rime blocking.
+  // v12: the ball sits ~65% across the Ember->Rime gap (x 690 of 430->830),
+  // well past the campfire (640) and still short of Rime's shield, so the
+  // shot shows the projectile's RANGE — it has travelled, not just left
+  // the fist. The flame trail trails behind it back toward Ember.
   a.x = 430;
   b.x = 830;
   world.projectiles.length = 0;
   world.projectiles.push({
-    x: 520,
+    x: 690,
     y: CONFIG.GROUND_Y - 62,
     vx: 9,
     width: 26,
@@ -84,9 +88,9 @@ function stageSpecial(world, input) {
     move: a.def.moves.special,
     life: 240,
   });
-  spawnSparks(world.particles, 492, CONFIG.GROUND_Y - 62, '#ff7a2a', 10, 2);
+  spawnSparks(world.particles, 662, CONFIG.GROUND_Y - 62, '#ff7a2a', 10, 2);
   // A ring around the fireball's glow: the projectile reads as a burst, not a dot.
-  spawnRing(world.particles, 520, CONFIG.GROUND_Y - 62, '#ff7a2a', 56);
+  spawnRing(world.particles, 690, CONFIG.GROUND_Y - 62, '#ff7a2a', 56);
   for (let i = 0; i < 6; i += 1) updateParticles(world.particles);
   a.meter = 75; // the special cost 25
   b.state = 'block';
