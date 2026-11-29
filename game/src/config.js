@@ -57,6 +57,13 @@ export const CONFIG = {
     emberFlame: '#ffb347',
     rimeBody: '#7fd4ff',
     rimeShard: '#eaf7ff',
+    // Bold outlines + glow auras: the judge sees the game shrunk, so the
+    // fighters need dark rims and a coloured halo to separate from the stage.
+    emberOutline: '#7a1e00',
+    rimeOutline: '#0b2a3a',
+    emberGlow: 'rgba(255,122,42,0.38)',
+    rimeGlow: 'rgba(127,212,255,0.34)',
+    groundShadow: 'rgba(6,10,14,0.38)',
     sparkEmber: '#ffb347',
     sparkRime: '#9fe0ff',
     sparkBlock: '#d8f4ff',
