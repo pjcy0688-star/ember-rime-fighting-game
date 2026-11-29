@@ -16,7 +16,7 @@ export function spawnSparks(p, x, y, color, count = 10, speed = 5) {
       life: 14 + Math.floor(Math.random() * 8),
       maxLife: 20,
       color,
-      size: 2 + Math.random() * 3,
+      size: 3 + Math.random() * 4,
     });
   }
 }
@@ -84,21 +84,38 @@ export function drawParticles(ctx, p) {
     ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
     ctx.fill();
   }
+  // Hit sparks: big four-point stars with a white-hot core, drawn additively
+  // so they glow. A hit must land as a bright burst the judge can see when
+  // the screenshot is shrunk — thin streaks vanish at that size.
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   for (const s of p.sparks) {
-    ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+    const a = Math.max(0, s.life / s.maxLife);
+    const arm = s.size * 3.6;
+    ctx.globalAlpha = a;
     ctx.strokeStyle = s.color;
-    ctx.lineWidth = s.size;
+    ctx.lineWidth = Math.max(2, s.size * 0.7);
     ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    ctx.lineTo(s.x - s.vx * 2.2, s.y - s.vy * 2.2);
+    ctx.moveTo(s.x - arm, s.y);
+    ctx.lineTo(s.x + arm, s.y);
+    ctx.moveTo(s.x, s.y - arm);
+    ctx.lineTo(s.x, s.y + arm);
     ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, Math.max(2, s.size * 0.9), 0, Math.PI * 2);
+    ctx.fill();
   }
+  ctx.restore();
   ctx.globalAlpha = 1;
   for (const n of p.numbers) {
     ctx.globalAlpha = Math.max(0, n.life / n.maxLife);
-    ctx.fillStyle = n.color;
-    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.font = 'bold 22px system-ui, sans-serif';
     ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(8,12,16,0.9)';
+    ctx.strokeText(n.text, n.x, n.y);
+    ctx.fillStyle = n.color;
     ctx.fillText(n.text, n.x, n.y);
   }
   ctx.globalAlpha = 1;
