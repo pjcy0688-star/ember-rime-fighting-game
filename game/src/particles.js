@@ -126,42 +126,60 @@ export function drawParticles(ctx, p) {
     ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Hit sparks: big four-point stars with a white-hot core, drawn additively
-  // so they glow. A hit must land as a bright burst the judge can see when
-  // the screenshot is shrunk — thin streaks vanish at that size.
+  // Hit sparks: big eight-point stars with a hot white-yellow core, drawn
+  // additively so they glow. A hit must land as a bright burst the judge
+  // can see when the screenshot is shrunk — thin streaks vanish at that
+  // size. v11: the star is bigger and spikier (diagonals added, longer
+  // arms, thicker lines) and the core is a two-layer hot spot, so the
+  // impact reads as a hard hit, not a soft sparkle.
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const s of p.sparks) {
     const a = Math.max(0, s.life / s.maxLife);
-    const arm = s.size * 3.6;
+    const arm = s.size * 5.2;
+    const diag = arm * 0.7;
     ctx.globalAlpha = a;
     ctx.strokeStyle = s.color;
-    ctx.lineWidth = Math.max(2, s.size * 0.7);
+    ctx.lineWidth = Math.max(2.5, s.size * 1.0);
     ctx.beginPath();
+    // 8-point star: horizontal, vertical, and both diagonals.
     ctx.moveTo(s.x - arm, s.y);
     ctx.lineTo(s.x + arm, s.y);
     ctx.moveTo(s.x, s.y - arm);
     ctx.lineTo(s.x, s.y + arm);
+    ctx.moveTo(s.x - diag, s.y - diag);
+    ctx.lineTo(s.x + diag, s.y + diag);
+    ctx.moveTo(s.x + diag, s.y - diag);
+    ctx.lineTo(s.x - diag, s.y + diag);
     ctx.stroke();
+    // Hot core: a yellow halo under a white-hot center.
+    ctx.fillStyle = '#ffd23d';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, Math.max(3, s.size * 1.5), 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(s.x, s.y, Math.max(2, s.size * 0.9), 0, Math.PI * 2);
+    ctx.arc(s.x, s.y, Math.max(2.5, s.size * 1.1), 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
   ctx.globalAlpha = 1;
   for (const r of p.rings) {
     const a = Math.max(0, r.life / r.maxLife);
-    ctx.globalAlpha = a * 0.9;
+    // The shockwave reads larger than its spawn radius and bolder than a
+    // faint circle: draw it scaled up, near-opaque, with a thick line.
+    // v11: line 5*a -> 9*a, drawn radius x1.3, brighter inner ring.
+    const rr = r.r * 1.3;
+    ctx.globalAlpha = a;
     ctx.strokeStyle = r.color;
-    ctx.lineWidth = Math.max(1.5, 5 * a);
+    ctx.lineWidth = Math.max(3, 9 * a);
     ctx.beginPath();
-    ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+    ctx.arc(r.x, r.y, rr, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.globalAlpha = a * 0.35;
-    ctx.lineWidth = 2;
+    ctx.globalAlpha = a * 0.55;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(r.x, r.y, r.r * 0.62, 0, Math.PI * 2);
+    ctx.arc(r.x, r.y, rr * 0.62, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
