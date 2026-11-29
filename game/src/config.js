@@ -1,0 +1,69 @@
+// EMBER & RIME — every tuning number and colour in one place.
+// A duel of two small spirits on a frozen pond at dusk.
+export const CONFIG = {
+  // Arena
+  WIDTH: 1280,
+  HEIGHT: 720,
+  GROUND_Y: 620,
+  ARENA_LEFT: 60,
+  ARENA_RIGHT: 1220,
+  START_P1_X: 380,
+  START_P2_X: 900,
+
+  // Physics (60 fps fixed step)
+  GRAVITY: 0.6,
+  JUMP_VEL: -13.5,
+  MIN_SEPARATION: 56,
+
+  // Match rules
+  ROUND_TIME_FRAMES: 60 * 60,
+  ROUNDS_TO_WIN: 2,
+  MAX_HP: 100,
+
+  // Meter
+  METER_MAX: 100,
+  METER_SPECIAL_COST: 25,
+  METER_ON_HIT_DEALT: 8,
+  METER_ON_HIT_TAKEN: 4,
+  METER_ON_BLOCKED_HIT: 3,
+
+  // Feel
+  HITSTOP_JAB: 3,
+  HITSTOP_SWEEP: 5,
+  HITSTOP_HEAVY: 5,
+  HITSTOP_KO: 8,
+  SHAKE_JAB: 2,
+  SHAKE_HEAVY: 5,
+  SHAKE_KO: 7,
+  KO_SLOWMO_FRAMES: 36,
+  ROUND_END_HOLD_FRAMES: 150,
+
+  // Input buffer (frames a pressed move stays valid)
+  INPUT_BUFFER_FRAMES: 6,
+
+  // Palette
+  COLORS: {
+    skyTop: '#1b2a4a',
+    skyMid: '#3a4a6b',
+    skyLow: '#c96f3f',
+    ice: '#bfe3f2',
+    iceDark: '#8fc3dd',
+    iceCrack: '#5d93b5',
+    pine: '#12291f',
+    pineFar: '#1d3a2c',
+    fire: '#ff7a2a',
+    fireHot: '#ffc23d',
+    emberBody: '#ff5a2a',
+    emberFlame: '#ffb347',
+    rimeBody: '#7fd4ff',
+    rimeShard: '#eaf7ff',
+    sparkEmber: '#ffb347',
+    sparkRime: '#9fe0ff',
+    sparkBlock: '#d8f4ff',
+    hudBg: '#101820',
+    hudChip: '#ffffff',
+    text: '#f4f1e6',
+    textDim: '#c9c4b4',
+    banner: '#ffd94d',
+  },
+};
