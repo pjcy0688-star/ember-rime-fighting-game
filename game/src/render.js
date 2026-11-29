@@ -29,14 +29,14 @@ export function drawGame(ctx, world, t, paused) {
   // burst on top, the loser's torso vanishes under the explosion and only
   // the head and feet read; drawn on top, the whole fallen character reads.
   for (const f of [a, b]) {
-    if (f.state !== 'down' && f.state !== 'ko') drawFighter(ctx, f, t);
+    if (f.state !== 'down' && f.state !== 'ko') drawFighter(ctx, f, t, world.shotFighterScale);
   }
   // Front snowfall: larger, brighter flakes drifting past the fighters —
   // the second snow layer, for depth. Sparks still draw on top.
   drawSnowfall(ctx, t + 500, 22, 2.4, 0.5, 1.4);
   drawParticles(ctx, world.particles);
   for (const f of [a, b]) {
-    if (f.state === 'down' || f.state === 'ko') drawFighter(ctx, f, t);
+    if (f.state === 'down' || f.state === 'ko') drawFighter(ctx, f, t, world.shotFighterScale);
   }
   ctx.restore();
   if (world.phase === 'title') {
