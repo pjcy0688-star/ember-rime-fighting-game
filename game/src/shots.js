@@ -141,6 +141,28 @@ function stageSpecial(world, input) {
   spawnRing(world.particles, 745, CONFIG.GROUND_Y - 62, '#9fe0ff', 48);
   spawnSparks(world.particles, 775, CONFIG.GROUND_Y - 62, '#9fe0ff', 8, 2);
   for (let i = 0; i < 6; i += 1) updateParticles(world.particles);
+  // v19: a small bright clash spark at the meeting point of the two
+  // projectiles (x 700, between the fireball's right edge ~699 and the
+  // shard's left edge ~732), so the clash reads as "colliding right
+  // now" instead of "about to collide". One exact spark particle,
+  // pushed directly rather than via spawnSparks: the star's arm is
+  // size*5.2, and a random size up to 7 would reach into a projectile
+  // core. size 3.5 gives an ~18px arm and a ~5px hot core — bright and
+  // clearly visible in the ~33px gap, but clear of both cores (the
+  // fireball's bright core ends ~671, the shard body starts ~732).
+  // Pushed after the update loop so it renders at full life (alpha
+  // 1.0) and does not drift. Particles draw after projectiles, so the
+  // white star sits crisp on top of the overlapping glows. Staging only.
+  world.particles.sparks.push({
+    x: 700,
+    y: CONFIG.GROUND_Y - 62,
+    vx: 0,
+    vy: 0,
+    life: 20,
+    maxLife: 20,
+    color: '#ffffff',
+    size: 3.5,
+  });
   a.meter = 75; // the special cost 25
   b.meter = 75; // Rime's special cost 25 too
   // Both fighters in their casting poses — arms extended toward each
