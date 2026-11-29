@@ -41,7 +41,7 @@ function stagePlay(world, input) {
   b.attack = null;
   b.blockFlash = 0;
   const midX = (a.x + b.x) / 2;
-  spawnSparks(world.particles, midX, CONFIG.GROUND_Y - 60, '#ffb347', 8, 3);
+  spawnSparks(world.particles, midX, CONFIG.GROUND_Y - 60, '#ffb347', 14, 3);
 }
 
 function stageSpecial(world, input) {
@@ -67,14 +67,14 @@ function stageSpecial(world, input) {
     move: a.def.moves.special,
     life: 240,
   });
-  spawnSparks(world.particles, 492, CONFIG.GROUND_Y - 62, '#ff7a2a', 6, 2);
+  spawnSparks(world.particles, 492, CONFIG.GROUND_Y - 62, '#ff7a2a', 10, 2);
   a.meter = 75; // the special cost 25
   b.state = 'block';
   b.blockFlash = 10;
   b.hp = 84;
   a.hp = 100;
   world.timer = 52 * 60;
-  spawnSparks(world.particles, b.x - 30, CONFIG.GROUND_Y - 60, '#d8f4ff', 8, 3);
+  spawnSparks(world.particles, b.x - 30, CONFIG.GROUND_Y - 60, '#d8f4ff', 12, 3);
 }
 
 function stageKo(world) {
@@ -96,8 +96,8 @@ function stageKo(world) {
   b.stateFrame = 0;
   world.timer = 12 * 60;
   world.banner = { text: 'K.O.', sub: 'EMBER WINS', frames: 99999 };
-  spawnDust(world.particles, b.x, CONFIG.GROUND_Y, 16);
-  spawnSparks(world.particles, b.x, CONFIG.GROUND_Y - 50, '#ffb347', 10, 4);
+  spawnDust(world.particles, b.x, CONFIG.GROUND_Y, 20);
+  spawnSparks(world.particles, b.x, CONFIG.GROUND_Y - 50, '#ffb347', 16, 4);
 }
 
 export function applyShot(world, input) {
