@@ -6,7 +6,7 @@ import { CONFIG } from './config.js';
 import { createRng } from './random.js';
 import { feedKey } from './input.js';
 import { startMatch, stepWorld } from './world.js';
-import { spawnSparks, spawnDust, spawnRing, updateParticles } from './particles.js';
+import { spawnSparks, spawnDust, spawnRing, spawnShards, updateParticles } from './particles.js';
 
 function runFrames(world, input, count, script) {
   for (let i = 0; i < count; i += 1) {
@@ -49,6 +49,8 @@ function stagePlay(world, input) {
   // Impact ring: the launch lands a visible shockwave that reads at small size.
   spawnRing(world.particles, midX, CONFIG.GROUND_Y - 100, '#ffb347', 80);
   spawnRing(world.particles, midX, CONFIG.GROUND_Y - 100, '#ffffff', 46);
+  // Ice shards burst off the launch: the hit shatters, it does not just flash.
+  spawnShards(world.particles, midX, CONFIG.GROUND_Y - 100, '#d8f4ff', 10);
   // Grow the rings before the freeze: staged frames never step the world, so
   // an un-advanced ring would stay an 8px dot. Six updates put it mid-burst.
   for (let i = 0; i < 6; i += 1) updateParticles(world.particles);
@@ -114,6 +116,9 @@ function stageKo(world) {
   // KO shockwave: a big ring over the downed loser, so the finish reads.
   spawnRing(world.particles, b.x, CONFIG.GROUND_Y - 40, '#ffb347', 110);
   spawnRing(world.particles, b.x, CONFIG.GROUND_Y - 40, '#ffffff', 64);
+  // The KO shatters the ice around the loser: shards tumbling off the fall.
+  spawnShards(world.particles, b.x, CONFIG.GROUND_Y - 40, '#9fe0ff', 14);
+  spawnShards(world.particles, b.x, CONFIG.GROUND_Y - 20, '#eaf7ff', 8);
   for (let i = 0; i < 6; i += 1) updateParticles(world.particles);
 }
 
