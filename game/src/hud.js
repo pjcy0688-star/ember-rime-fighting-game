@@ -45,13 +45,15 @@ function drawHealthBar(ctx, x, y, w, f, alignRight, label) {
     if (alignRight) ctx.fillRect(x + w - liveW, y, liveW, 3);
     else ctx.fillRect(x, y, liveW, 3);
   }
-  // Name + HP number.
+  // Name + HP number. v26: 15px in the dim colour shrank to a smudge at
+  // the contact-sheet cover scale, so the number is 17px in full text
+  // colour; it still clears the timer chip on both sides.
   ctx.fillStyle = COLORS.text;
   ctx.font = 'bold 17px system-ui, sans-serif';
   ctx.textAlign = alignRight ? 'right' : 'left';
   ctx.fillText(label, alignRight ? x + w : x, y + h + 34);
-  ctx.font = 'bold 15px system-ui, sans-serif';
-  ctx.fillStyle = COLORS.textDim;
+  ctx.font = 'bold 17px system-ui, sans-serif';
+  ctx.fillStyle = COLORS.text;
   ctx.fillText(`${Math.ceil(f.hp)}`, alignRight ? x - 12 : x + w + 12, y + 17);
   // Round pips: at the far end from the name so they never collide with it.
   for (let i = 0; i < 2; i += 1) {
@@ -104,8 +106,10 @@ export function drawHUD(ctx, world) {
   ctx.font = '11px system-ui, sans-serif';
   ctx.fillText(`ROUND ${world.round}`, 640, 92);
   // Controls reminder, faint. Sits just above the mouse buttons.
-  ctx.fillStyle = 'rgba(244,241,230,0.45)';
-  ctx.font = '13px system-ui, sans-serif';
+  // v26: the old light-grey text sat ON the pale ice and washed out —
+  // unreadable even at full size. Dark text on the pale ice reads.
+  ctx.fillStyle = 'rgba(8,16,26,0.8)';
+  ctx.font = '14px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(
     'P1: A/D move · W jump · S block · F jab · G sweep · H uppercut · T fireball      P2: ←/→ · ↑ · ↓ · , . / ’',
@@ -121,8 +125,10 @@ export function drawMouseButtons(ctx) {
   ctx.save();
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(244,241,230,0.55)';
-  ctx.font = '12px system-ui, sans-serif';
+  // v26: dark text on the pale ice, like the controls reminder — the old
+  // light-grey label washed out against the ice.
+  ctx.fillStyle = 'rgba(8,16,26,0.75)';
+  ctx.font = '13px system-ui, sans-serif';
   ctx.fillText('P1 · mouse', 448, 690);
   ctx.textAlign = 'center';
   ctx.font = 'bold 11px system-ui, sans-serif';
@@ -156,7 +162,15 @@ export function drawBanner(ctx, world, t) {
   ctx.fillStyle = COLORS.banner;
   ctx.fillText(text, 0, 0);
   if (sub) {
-    ctx.font = 'bold 28px system-ui, sans-serif';
+    // v26: the sub is the winner line on the K.O. banner ("EMBER WINS").
+    // Plain 28px text shrinks to ~5px in the 250x141 contact-sheet cell
+    // and vanishes, so it gets the same dark outline as the main text
+    // plus a bump to 32px. The sub is only ever set for the K.O. banner
+    // and the match-end banner, so nothing else moves.
+    ctx.font = 'bold 32px system-ui, sans-serif';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(10,14,20,0.85)';
+    ctx.strokeText(sub, 0, 50);
     ctx.fillStyle = COLORS.text;
     ctx.fillText(sub, 0, 50);
   }
