@@ -395,7 +395,7 @@ function drawStage(ctx, t) {
     ctx.fill();
   }
   // Ice glints: tiny bright sparkles twinkling on the pond.
-  for (let i = 0; i < 14; i += 1) {
+  for (let i = 0; i < 18; i += 1) {
     const gx = hash(i * 13 + 1) * WIDTH;
     const gy = GROUND_Y + 12 + hash(i * 13 + 2) * (HEIGHT - GROUND_Y - 24);
     const ga = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(t * 0.07 + i * 2.9));
@@ -1311,15 +1311,33 @@ function drawShield(ctx, f, xOverride = null, shieldScale = 1) {
 }
 
 function drawFighterReflection(ctx, f, t, scale = FIGHTER_SCALE) {
-  // A faded, squashed mirror of the fighter on the ice: the pond reads as a
-  // reflective surface, and the flat ice band gains a second layer of depth.
-  // A simple silhouette — a full re-draw would double the auras and shields.
+  // A clear flipped mirror of the fighter on the ice: the pond reads as a
+  // reflective surface, and the fighters feel grounded on it instead of
+  // floating on a flat band. The silhouette is the fighter's three masses
+  // in reverse order — head nearest the ground line, torso, then legs
+  // pointing down into the ice — so it reads as a mirror image, not a
+  // blob. A vertical gradient fades it from a clear tint at the ground
+  // line to transparent before the mouse buttons / bottom text, so the
+  // reflection never fights the sprites or the controls. The gradient
+  // length is fixed (~74px) so the fade always ends before the button row
+  // (y 671) even at the 2.1x title scale; the buttons draw on top anyway.
   const x = f.x + Math.sin(t * 0.05 + f.x) * 2;
   const top = GROUND_Y + 6;
   const s = scale;
   ctx.save();
+  const grad = ctx.createLinearGradient(0, top, 0, top + 74);
+  if (f.def.id === 'ember') {
+    // Deeper orange and a stronger top alpha: over the pale ice a
+    // 0.36 tint washed out to a smudge; 0.55 reads as a mirror image.
+    grad.addColorStop(0, 'rgba(230,90,20,0.55)');
+    grad.addColorStop(1, 'rgba(230,90,20,0)');
+  } else {
+    grad.addColorStop(0, 'rgba(90,180,240,0.52)');
+    grad.addColorStop(1, 'rgba(90,180,240,0)');
+  }
+  ctx.fillStyle = grad;
   if (f.state === 'down' || f.state === 'ko') {
-    ctx.fillStyle = f.def.id === 'ember' ? COLORS.reflectEmber : COLORS.reflectRime;
+    // A downed fighter's reflection is just a low smear on the ice.
     ctx.beginPath();
     ctx.ellipse(x, top + 6, 44 * s, 7, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -1327,25 +1345,73 @@ function drawFighterReflection(ctx, f, t, scale = FIGHTER_SCALE) {
     return;
   }
   if (f.def.id === 'ember') {
-    // Mirrored vertically: the body circle sits on the ground line and the
-    // flame crest points DOWN into the ice.
-    ctx.fillStyle = COLORS.reflectEmber;
+    // Head: round, right under the ground line.
     ctx.beginPath();
-    ctx.ellipse(x, top + 14 * s, 26 * s, 14 * s, 0, 0, Math.PI * 2);
+    ctx.arc(x, top + 9 * s, 11 * s, 0, Math.PI * 2);
     ctx.fill();
+    // Flame crest, flipped: points DOWN into the ice.
     ctx.beginPath();
-    ctx.moveTo(x - 12 * s, top + 24 * s);
-    ctx.lineTo(x, top + 46 * s);
-    ctx.lineTo(x + 12 * s, top + 24 * s);
+    ctx.moveTo(x - 8 * s, top + 15 * s);
+    ctx.lineTo(x, top + 26 * s);
+    ctx.lineTo(x + 8 * s, top + 15 * s);
     ctx.closePath();
     ctx.fill();
-  } else {
-    ctx.fillStyle = COLORS.reflectRime;
+    // Torso: small rounded trapezoid, wider than the head.
     ctx.beginPath();
-    ctx.moveTo(x - 18 * s, top + 2);
-    ctx.lineTo(x + 18 * s, top + 2);
-    ctx.lineTo(x + 11 * s, top + 34 * s);
-    ctx.lineTo(x - 11 * s, top + 34 * s);
+    ctx.moveTo(x - 14 * s, top + 18 * s);
+    ctx.lineTo(x + 14 * s, top + 18 * s);
+    ctx.lineTo(x + 10 * s, top + 32 * s);
+    ctx.lineTo(x - 10 * s, top + 32 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Legs: two short sturdy bars pointing down.
+    ctx.fillRect(x - 11 * s, top + 32 * s, 7 * s, 12 * s);
+    ctx.fillRect(x + 4 * s, top + 32 * s, 7 * s, 12 * s);
+  } else {
+    // Head: faceted polygon, right under the ground line.
+    ctx.beginPath();
+    ctx.moveTo(x - 9 * s, top + 4 * s);
+    ctx.lineTo(x + 9 * s, top + 4 * s);
+    ctx.lineTo(x + 15 * s, top + 10 * s);
+    ctx.lineTo(x + 9 * s, top + 16 * s);
+    ctx.lineTo(x - 9 * s, top + 16 * s);
+    ctx.lineTo(x - 15 * s, top + 10 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Ice crown, flipped: two small spikes pointing DOWN into the ice.
+    ctx.beginPath();
+    ctx.moveTo(x - 8 * s, top + 16 * s);
+    ctx.lineTo(x - 4 * s, top + 26 * s);
+    ctx.lineTo(x, top + 16 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x, top + 16 * s);
+    ctx.lineTo(x + 4 * s, top + 26 * s);
+    ctx.lineTo(x + 8 * s, top + 16 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Torso: tall angular trapezoid, wider than the head.
+    ctx.beginPath();
+    ctx.moveTo(x - 17 * s, top + 20 * s);
+    ctx.lineTo(x + 17 * s, top + 20 * s);
+    ctx.lineTo(x + 12 * s, top + 34 * s);
+    ctx.lineTo(x - 12 * s, top + 34 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Legs: two long thin bars with shard feet pointing down.
+    ctx.fillRect(x - 11 * s, top + 34 * s, 6 * s, 12 * s);
+    ctx.fillRect(x + 5 * s, top + 34 * s, 6 * s, 12 * s);
+    ctx.beginPath();
+    ctx.moveTo(x - 12 * s, top + 46 * s);
+    ctx.lineTo(x - 8 * s, top + 50 * s);
+    ctx.lineTo(x - 4 * s, top + 46 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 4 * s, top + 46 * s);
+    ctx.lineTo(x + 8 * s, top + 50 * s);
+    ctx.lineTo(x + 12 * s, top + 46 * s);
     ctx.closePath();
     ctx.fill();
   }
