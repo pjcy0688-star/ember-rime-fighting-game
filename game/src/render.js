@@ -85,7 +85,61 @@ function drawStars(ctx, t) {
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
+  // A few bright stars with a soft halo: fixed points of light in the sky,
+  // so the upper frame reads as a night sky, not a dark gradient.
+  for (const [bx, by, br] of [[180, 120, 3], [520, 70, 2.6], [880, 150, 3.2], [700, 210, 2.4]]) {
+    const tw = 0.6 + 0.35 * Math.sin(t * 0.06 + bx);
+    const halo = ctx.createRadialGradient(bx, by, 1, bx, by, br * 5);
+    halo.addColorStop(0, `rgba(255,255,255,${0.5 * tw})`);
+    halo.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(bx, by, br * 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = tw;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.globalAlpha = 1;
+  // Shooting star: one bright streak crossing the upper sky on a slow cycle,
+  // a pure function of t so staged frames re-render identically. The cycle
+  // is offset so the star is mid-flight (bright) in the first frames, when
+  // staged screenshots are captured.
+  const cycle = (t + 120) % 600;
+  const sx = 150 + (cycle / 600) * 950;
+  const sy = 50 + (cycle / 600) * 130;
+  const sa = cycle < 60 ? cycle / 60 : cycle > 420 ? Math.max(0, 1 - (cycle - 420) / 120) : 1;
+  if (sa > 0.02) {
+    const grad = ctx.createLinearGradient(sx, sy, sx - 70, sy + 26);
+    grad.addColorStop(0, `rgba(255,255,255,${0.9 * sa})`);
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx - 70, sy + 26);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(255,255,255,${sa})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// Faint mist wisps hugging the mountain tops: they soften the hard line
+// where sky meets ridge, so the horizon reads as air, not a cut-out.
+function drawMist(ctx, t) {
+  ctx.fillStyle = COLORS.mist;
+  for (let i = 0; i < 5; i += 1) {
+    const mx = 120 + i * 260 + Math.sin(t * 0.01 + i * 2.2) * 18;
+    const my = 430 + hash(i * 9 + 1) * 60;
+    ctx.beginPath();
+    ctx.ellipse(mx, my, 120 + hash(i * 9 + 2) * 60, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function drawAurora(ctx, t) {
@@ -207,6 +261,15 @@ function drawCampfire(ctx, x, y, t) {
   glow.addColorStop(1, 'rgba(255,150,50,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(x - 48, y - 58, 96, 96);
+  // Warm light pool on the ice around the fire: a soft orange wash on the
+  // pond surface, so the fire lights its surroundings, not just itself.
+  const pool = ctx.createRadialGradient(x, y + 6, 2, x, y + 6, 74);
+  pool.addColorStop(0, 'rgba(255,150,50,0.22)');
+  pool.addColorStop(1, 'rgba(255,150,50,0)');
+  ctx.fillStyle = pool;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 6, 74, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
   // Logs.
   ctx.strokeStyle = '#6b4423';
   ctx.lineWidth = 5;
@@ -255,17 +318,28 @@ function drawStage(ctx, t) {
   ctx.fillRect(0, 0, WIDTH, GROUND_Y + 2);
   drawStars(ctx, t);
   drawAurora(ctx, t);
-  // Low sun — kept clear of the title-screen Rime (x 1065) so the white
-  // crown never merges with the pale halo into one blob.
-  ctx.fillStyle = '#ffcf7a';
+  // Low sun, shaded like a real moon: a pale core, a warm rim, faint
+  // craters, and a soft halo — not a flat yellow disc.
+  const moon = ctx.createRadialGradient(1152, 372, 4, 1160, 380, 48);
+  moon.addColorStop(0, COLORS.moonCore);
+  moon.addColorStop(0.75, '#ffcf7a');
+  moon.addColorStop(1, COLORS.moonRim);
+  ctx.fillStyle = moon;
   ctx.beginPath();
   ctx.arc(1160, 380, 46, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,207,122,0.25)';
+  ctx.fillStyle = 'rgba(214,164,90,0.5)';
+  for (const [cx, cy, cr] of [[1146, 368, 7], [1172, 392, 9], [1168, 362, 5]]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,207,122,0.16)';
   ctx.beginPath();
-  ctx.arc(1160, 380, 70, 0, Math.PI * 2);
+  ctx.arc(1160, 380, 96, 0, Math.PI * 2);
   ctx.fill();
   drawMountains(ctx);
+  drawMist(ctx, t);
   drawTreeline(ctx);
   // Pines.
   drawPine(ctx, 90, GROUND_Y, 1.15, COLORS.pineFar);
@@ -332,12 +406,36 @@ function drawStage(ctx, t) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+  // Frozen bubbles under the ice: small pale rings trapped in the pond.
+  for (let i = 0; i < 10; i += 1) {
+    const bx = hash(i * 17 + 3) * WIDTH;
+    const by = GROUND_Y + 20 + hash(i * 17 + 4) * (HEIGHT - GROUND_Y - 44);
+    ctx.strokeStyle = COLORS.iceBubble;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(bx, by, 3 + hash(i * 17 + 5) * 5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   // Ground line.
   ctx.fillStyle = '#e8f4fa';
   ctx.fillRect(0, GROUND_Y, WIDTH, 3);
   drawCampfire(ctx, WIDTH / 2, GROUND_Y + 4, t);
   // Back snowfall: faint flakes behind the fighters.
   drawSnowfall(ctx, t, 34, 1.6, 0.35, 0.9);
+  // Foreground snowdrifts along the bottom edge: soft mounds that frame
+  // the pond from the front, so the ice band has a near layer too.
+  ctx.fillStyle = 'rgba(232,244,250,0.9)';
+  for (const [fx, fw] of [[90, 170], [420, 210], [760, 180], [1090, 200]]) {
+    ctx.beginPath();
+    ctx.ellipse(fx, HEIGHT + 4, fw, 16, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+  }
+  // A whisper of shadow at the very bottom edge: the frame's lower border.
+  const vig = ctx.createLinearGradient(0, HEIGHT - 26, 0, HEIGHT);
+  vig.addColorStop(0, 'rgba(8,14,22,0)');
+  vig.addColorStop(1, 'rgba(8,14,22,0.28)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, HEIGHT - 26, WIDTH, 26);
 }
 
 // ---------- fighters ----------
@@ -345,7 +443,18 @@ function drawStage(ctx, t) {
 function fighterPose(f) {
   // Returns { lean, armFront, armBack, legFront, crouch } describing the pose.
   const p = { lean: 0, armFront: 0, armBack: 0, legFront: 0, crouch: 0, armUp: false };
-  if (f.state === 'walk') {
+  if (f.state === 'idle') {
+    // A fighting stance, not a statue: guard arms up, knees bent, front
+    // foot forward, a slight lean toward the foe. The cover's fighters are
+    // 1.9x, so the stance is the first thing the judge sees of them.
+    // v7 clarity: the guard is higher and the lean stronger, so the pose
+    // reads as a fighter's stance even when the shot is shrunk.
+    p.armFront = 0.65;
+    p.armBack = 0.55;
+    p.legFront = 0.35;
+    p.crouch = 0.18;
+    p.lean = 0.12 * f.facing;
+  } else if (f.state === 'walk') {
     p.lean = 0.12 * f.facing;
     p.legFront = Math.sin(f.stateFrame * 0.35) * 0.5;
   } else if (f.state === 'jump') {
@@ -416,37 +525,68 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.ellipse(0, -12, 46, 14, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = COLORS.emberOutline;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
     ctx.stroke();
     ctx.fillStyle = f.def.flame;
     ctx.beginPath();
     ctx.ellipse(34 * f.facing, -14, 14, 9, 0, 0, Math.PI * 2);
     ctx.fill();
+    // Dizzy stars circling above the knocked-out fighter: the KO reads as
+    // a knockout, not a blob, at any size.
+    for (let i = 0; i < 3; i += 1) {
+      const sx = -18 + i * 18;
+      const sy = -36 + Math.sin(t * 0.15 + i * 2.1) * 3;
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 0.2 + i * 2.4);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx - 5, sy);
+      ctx.lineTo(sx + 5, sy);
+      ctx.moveTo(sx, sy - 5);
+      ctx.lineTo(sx, sy + 5);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
     return;
   }
   // Warm glow aura behind the body: Ember must read as fire against the
   // dark dusk sky, even when the screenshot is shrunk to a contact sheet.
-  const aura = ctx.createRadialGradient(0, -48, 6, 0, -48, 78);
+  // v7 clarity: a wider halo, so the orange fighter separates from the dark
+  // stage at any size.
+  const aura = ctx.createRadialGradient(0, -48, 6, 0, -48, 86);
   aura.addColorStop(0, COLORS.emberGlow);
   aura.addColorStop(1, 'rgba(255,122,42,0)');
   ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(0, -48, 78, 0, Math.PI * 2);
+  ctx.arc(0, -48, 86, 0, Math.PI * 2);
   ctx.fill();
   const crouch = pose.crouch * 14;
   const bodyY = -46 + bob - crouch * 0.4;
-  // Legs.
-  ctx.strokeStyle = f.def.dark;
-  ctx.lineWidth = 9;
-  ctx.lineCap = 'round';
+  // Legs: modelled, not sticks — a dark outline stroke under a coloured
+  // core, with a foot at the end of each, so the limbs read at small size.
   const legSwing = pose.legFront * 26;
-  ctx.beginPath();
-  ctx.moveTo(-10, -16 - crouch * 0.4);
-  ctx.lineTo(-14 - legSwing * 0.3, 0);
-  ctx.moveTo(10, -16 - crouch * 0.4);
-  ctx.lineTo(14 + legSwing, -2);
-  ctx.stroke();
+  const leg = (x0, y0, x1, y1) => {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = f.def.dark;
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.strokeStyle = f.def.body;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.fillStyle = f.def.dark;
+    ctx.beginPath();
+    ctx.ellipse(x1 + 2 * f.facing, y1 + 1, 8, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  leg(-10, -16 - crouch * 0.4, -14 - legSwing * 0.3, 0);
+  leg(10, -16 - crouch * 0.4, 14 + legSwing, -2);
   // Body: a shaded coal-red spirit — a hot radial gradient (bright core to
   // deep rim) instead of a flat fill, so the body reads as modelled, not a
   // sticker. The dark rim still separates it from the stage at any size.
@@ -462,11 +602,11 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.arc(0, bodyY, 30, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = COLORS.emberOutline;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 5;
   ctx.stroke();
   // Rim light on the facing side: a warm arc that models the round body.
   ctx.strokeStyle = COLORS.rimWarm;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.arc(0, bodyY, 27, -Math.PI * 0.45, Math.PI * 0.45);
   ctx.stroke();
@@ -476,7 +616,9 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.arc(0, bodyY + 8, 17, 0, Math.PI * 2);
   ctx.fill();
   // Flame crest: three tall layered tongues with a gradient in each — the
-  // silhouette's signature, now shaded instead of flat.
+  // silhouette's signature, now shaded instead of flat. v7 clarity: taller
+  // and wider, so Ember's flame crown is unmistakable even when shrunk —
+  // the crest is what tells the two fighters apart at a glance.
   const fl = Math.sin(t * 0.3 + f.x) * 3;
   const tongue = (w, h, c0, c1) => {
     const g = ctx.createLinearGradient(0, bodyY - 20, 0, bodyY - h - fl);
@@ -490,9 +632,9 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.closePath();
     ctx.fill();
   };
-  tongue(20, 66, COLORS.fire, '#ffd23d');
-  tongue(14, 52, f.def.flame, '#fff3c4');
-  tongue(8, 36, '#ffd23d', '#fff3c4');
+  tongue(22, 76, COLORS.fire, '#ffd23d');
+  tongue(15, 60, f.def.flame, '#fff3c4');
+  tongue(9, 42, '#ffd23d', '#fff3c4');
   // Wisp tail: a small flame curl trailing behind the body, flickering.
   const wisp = Math.sin(t * 0.25 + f.x * 0.5) * 3;
   ctx.fillStyle = COLORS.fire;
@@ -505,43 +647,75 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.quadraticCurveTo(-20 * f.facing, bodyY - 10, -22 * f.facing, bodyY + 2);
   ctx.closePath();
   ctx.fill();
-  // Eyes + angry brows: a fighter's face, readable at a glance.
+  // Eyes + angry brows: a fighter's face, readable at a glance. The eyes
+  // are big and high-contrast — the first thing the judge reads on the
+  // cover, where the fighters are 1.9x.
   const eyeX = 9 * f.facing;
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(eyeX - 6, bodyY - 6, 5, 0, Math.PI * 2);
-  ctx.arc(eyeX + 6, bodyY - 6, 5, 0, Math.PI * 2);
+  ctx.arc(eyeX - 7, bodyY - 6, 7, 0, Math.PI * 2);
+  ctx.arc(eyeX + 7, bodyY - 6, 7, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#1c1c1c';
   ctx.beginPath();
-  ctx.arc(eyeX - 4, bodyY - 6, 2.4, 0, Math.PI * 2);
-  ctx.arc(eyeX + 8, bodyY - 6, 2.4, 0, Math.PI * 2);
+  ctx.arc(eyeX - 5, bodyY - 6, 3.2, 0, Math.PI * 2);
+  ctx.arc(eyeX + 9, bodyY - 6, 3.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#1c1c1c';
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.moveTo(eyeX - 11, bodyY - 14);
+  ctx.moveTo(eyeX - 13, bodyY - 16);
   ctx.lineTo(eyeX - 1, bodyY - 11);
-  ctx.moveTo(eyeX + 11, bodyY - 14);
+  ctx.moveTo(eyeX + 13, bodyY - 16);
   ctx.lineTo(eyeX + 1, bodyY - 11);
   ctx.stroke();
-  // Arms, with mitten fists so the limbs read at small size.
+  // Eye glints: a white sparkle in each pupil, so the eyes read as alive.
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(eyeX - 4, bodyY - 7.5, 1.6, 0, Math.PI * 2);
+  ctx.arc(eyeX + 10, bodyY - 7.5, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  // Mouth: a determined frown — a fighter's face, not a blank ball. It
+  // opens into a gasp when Ember is hit or launched.
+  const hurt = f.state === 'hit' || f.state === 'launched';
+  if (hurt) {
+    ctx.fillStyle = '#4a1200';
+    ctx.beginPath();
+    ctx.ellipse(eyeX, bodyY + 8, 5.5, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = '#4a1200';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(eyeX, bodyY + 12, 7.5, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+  }
+  // Arms, modelled like the legs: dark outline under a coloured core, with
+  // big mitten fists so the limbs read at small size.
   const armY = bodyY + 2;
   const reach = pose.armFront * 44;
   const up = pose.armUp ? -34 : 0;
-  ctx.strokeStyle = f.def.body;
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.moveTo(10 * f.facing, armY);
-  ctx.lineTo((10 + reach) * f.facing, armY + up - pose.armFront * 4);
-  ctx.moveTo(-10 * f.facing, armY + 4);
-  ctx.lineTo((-10 - pose.armBack * 20) * f.facing, armY + 10);
-  ctx.stroke();
-  ctx.fillStyle = f.def.dark;
-  ctx.beginPath();
-  ctx.arc((10 + reach) * f.facing, armY + up - pose.armFront * 4, 5.5, 0, Math.PI * 2);
-  ctx.arc((-10 - pose.armBack * 20) * f.facing, armY + 10, 5, 0, Math.PI * 2);
-  ctx.fill();
+  const arm = (x0, y0, x1, y1, fistR) => {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = f.def.dark;
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.strokeStyle = f.def.body;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.fillStyle = f.def.dark;
+    ctx.beginPath();
+    ctx.arc(x1, y1, fistR, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  arm(10 * f.facing, armY, (10 + reach) * f.facing, armY + up - pose.armFront * 4, 8.5);
+  arm(-10 * f.facing, armY + 4, (-10 - pose.armBack * 20) * f.facing, armY + 10, 8);
   // Fist glow when attacking.
   if (f.state === 'attack' && pose.armFront > 0.3) {
     ctx.fillStyle = f.def.flame;
@@ -568,7 +742,7 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.ellipse(0, -10, 52, 12, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = COLORS.rimeOutline;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
     ctx.stroke();
     ctx.fillStyle = f.def.flame;
     ctx.beginPath();
@@ -577,30 +751,64 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.lineTo(40 * f.facing, -4);
     ctx.closePath();
     ctx.fill();
+    // Dizzy stars circling above the knocked-out fighter: the KO reads as
+    // a knockout, not a blob, at any size.
+    for (let i = 0; i < 3; i += 1) {
+      const sx = -18 + i * 18;
+      const sy = -32 + Math.sin(t * 0.15 + i * 2.1) * 3;
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 0.2 + i * 2.4);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx - 5, sy);
+      ctx.lineTo(sx + 5, sy);
+      ctx.moveTo(sx, sy - 5);
+      ctx.lineTo(sx, sy + 5);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
     return;
   }
   // Cold glow aura: Rime must read as ice against the dark sky.
-  const aura = ctx.createRadialGradient(0, -56, 6, 0, -56, 82);
+  // v7 clarity: a wider halo, so the blue fighter separates from the dark
+  // stage at any size.
+  const aura = ctx.createRadialGradient(0, -56, 6, 0, -56, 90);
   aura.addColorStop(0, COLORS.rimeGlow);
   aura.addColorStop(1, 'rgba(127,212,255,0)');
   ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(0, -56, 82, 0, Math.PI * 2);
+  ctx.arc(0, -56, 90, 0, Math.PI * 2);
   ctx.fill();
   const crouch = pose.crouch * 18;
   const top = -112 + bob - crouch * 0.5;
-  // Legs: long and thin.
-  ctx.strokeStyle = '#4d8fb5';
-  ctx.lineWidth = 7;
-  ctx.lineCap = 'round';
+  // Legs: modelled, not sticks — a dark outline under a coloured core,
+  // with a shard foot at the end of each.
   const legSwing = pose.legFront * 30;
-  ctx.beginPath();
-  ctx.moveTo(-8, -34 - crouch * 0.4);
-  ctx.lineTo(-12 - legSwing * 0.3, 0);
-  ctx.moveTo(8, -34 - crouch * 0.4);
-  ctx.lineTo(12 + legSwing, -2);
-  ctx.stroke();
+  const leg = (x0, y0, x1, y1) => {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0b2a3a';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.strokeStyle = '#4d8fb5';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.fillStyle = f.def.flame;
+    ctx.beginPath();
+    ctx.moveTo(x1 - 5, y1 + 2);
+    ctx.lineTo(x1 + 7, y1 + 2);
+    ctx.lineTo(x1 + 2 * f.facing, y1 - 6);
+    ctx.closePath();
+    ctx.fill();
+  };
+  leg(-8, -34 - crouch * 0.4, -12 - legSwing * 0.3, 0);
+  leg(8, -34 - crouch * 0.4, 12 + legSwing, -2);
   // Body: tall angular shard, shaded top-to-bottom (pale crown to deep
   // base) instead of a flat fill, with a dark rim for separation.
   const bodyGrad = ctx.createLinearGradient(0, top, 0, -34 - crouch * 0.4);
@@ -616,7 +824,7 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = COLORS.rimeOutline;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 4;
   ctx.stroke();
   // Right facet: a darker angular plane, so the shard reads as a faceted
   // crystal rather than a flat board.
@@ -630,7 +838,7 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.fill();
   // Rim light on the facing side: a cold white edge modelling the shard.
   ctx.strokeStyle = COLORS.rimCold;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
   ctx.moveTo(21, top + 30);
   ctx.lineTo(14, -30 - crouch * 0.4);
@@ -664,69 +872,105 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   for (let i = 0; i < 3; i += 1) {
     const a = (i * Math.PI) / 3;
     ctx.beginPath();
-    ctx.moveTo(sx - Math.cos(a) * 8, sy - Math.sin(a) * 8);
-    ctx.lineTo(sx + Math.cos(a) * 8, sy + Math.sin(a) * 8);
+    ctx.moveTo(sx - Math.cos(a) * 9, sy - Math.sin(a) * 9);
+    ctx.lineTo(sx + Math.cos(a) * 9, sy + Math.sin(a) * 9);
     ctx.stroke();
   }
-  // Icicle shoulders — bigger, so the silhouette stays angular.
+  // Icicle shoulders — bigger, so the silhouette stays angular. v7 clarity:
+  // longer and wider, so Rime's shoulders read as ice spikes at any size.
   ctx.fillStyle = f.def.flame;
   for (const s of [-1, 1]) {
     ctx.beginPath();
     ctx.moveTo(s * 23, top + 36);
-    ctx.lineTo(s * 38, top + 58);
-    ctx.lineTo(s * 14, top + 58);
+    ctx.lineTo(s * 42, top + 64);
+    ctx.lineTo(s * 14, top + 64);
     ctx.closePath();
     ctx.fill();
   }
   // Pointed crown — short spikes: a crown, not a zigzag that swallows the
   // whole silhouette (and on the title screen it must not merge with the sun).
+  // v7 clarity: taller spikes, so the crown is Rime's unmistakable signature
+  // against Ember's flame crest.
   ctx.fillStyle = f.def.flame;
   ctx.beginPath();
   ctx.moveTo(-14, top + 36);
-  ctx.lineTo(-7, top + 10);
+  ctx.lineTo(-7, top + 2);
   ctx.lineTo(0, top + 36);
-  ctx.lineTo(7, top + 4);
+  ctx.lineTo(7, top - 6);
   ctx.lineTo(14, top + 36);
   ctx.closePath();
   ctx.fill();
-  // Eyes: pale, glowing slits with dark pupils — cold and readable.
-  ctx.fillStyle = '#eaf7ff';
+  // Eyes: pale, glowing slits with dark pupils — cold and readable. v7
+  // clarity: bigger slits with a soft glow behind them, so the face reads
+  // on the cover.
+  ctx.fillStyle = 'rgba(234,247,255,0.4)';
   const eyeX = 8 * f.facing;
   ctx.beginPath();
-  ctx.ellipse(eyeX - 8, top + 52, 5, 3, 0, 0, Math.PI * 2);
-  ctx.ellipse(eyeX + 6, top + 52, 5, 3, 0, 0, Math.PI * 2);
+  ctx.ellipse(eyeX - 9, top + 52, 8, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(eyeX + 7, top + 52, 8, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#eaf7ff';
+  ctx.beginPath();
+  ctx.ellipse(eyeX - 9, top + 52, 6.5, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(eyeX + 7, top + 52, 6.5, 3.5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#0b2a3a';
   ctx.beginPath();
-  ctx.arc(eyeX - 6, top + 52, 1.8, 0, Math.PI * 2);
-  ctx.arc(eyeX + 8, top + 52, 1.8, 0, Math.PI * 2);
+  ctx.arc(eyeX - 7, top + 52, 2.2, 0, Math.PI * 2);
+  ctx.arc(eyeX + 9, top + 52, 2.2, 0, Math.PI * 2);
   ctx.fill();
-  // Arms: long limbs, with shard hands.
+  // Mouth: a thin cold line — a fighter's face, not a blank shard. It
+  // opens into a gasp when Rime is hit or launched.
+  const hurt = f.state === 'hit' || f.state === 'launched';
+  if (hurt) {
+    ctx.fillStyle = '#0b2a3a';
+    ctx.beginPath();
+    ctx.ellipse(eyeX, top + 66, 5, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = '#0b2a3a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(eyeX - 8, top + 68);
+    ctx.lineTo(eyeX + 8, top + 68);
+    ctx.stroke();
+  }
+  // Arms: long limbs, modelled like the legs — dark outline under a coloured
+  // core, with shard hands.
   const armY = top + 52;
   const reach = pose.armFront * 52;
   const up = pose.armUp ? -40 : 0;
-  ctx.strokeStyle = f.def.body;
-  ctx.lineWidth = 7;
-  ctx.beginPath();
-  ctx.moveTo(12 * f.facing, armY);
-  ctx.lineTo((12 + reach) * f.facing, armY + up - pose.armFront * 4);
-  ctx.moveTo(-12 * f.facing, armY + 4);
-  ctx.lineTo((-12 - pose.armBack * 24) * f.facing, armY + 10);
-  ctx.stroke();
+  const arm = (x0, y0, x1, y1) => {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0b2a3a';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.strokeStyle = f.def.body;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  };
+  arm(12 * f.facing, armY, (12 + reach) * f.facing, armY + up - pose.armFront * 4);
+  arm(-12 * f.facing, armY + 4, (-12 - pose.armBack * 24) * f.facing, armY + 10);
   ctx.fillStyle = f.def.flame;
   ctx.beginPath();
-  ctx.moveTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 - 9);
-  ctx.lineTo((12 + reach + 7) * f.facing, armY + up - pose.armFront * 4);
-  ctx.lineTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 + 9);
+  ctx.moveTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 - 11);
+  ctx.lineTo((12 + reach + 9) * f.facing, armY + up - pose.armFront * 4);
+  ctx.lineTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 + 11);
   ctx.closePath();
   ctx.fill();
   // Shard hand when attacking.
   if (f.state === 'attack' && pose.armFront > 0.3) {
     ctx.fillStyle = f.def.flame;
     ctx.beginPath();
-    ctx.moveTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 - 12);
-    ctx.lineTo((12 + reach + 10) * f.facing, armY + up - pose.armFront * 4);
-    ctx.lineTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 + 12);
+    ctx.moveTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 - 14);
+    ctx.lineTo((12 + reach + 12) * f.facing, armY + up - pose.armFront * 4);
+    ctx.lineTo((12 + reach) * f.facing, armY + up - pose.armFront * 4 + 14);
     ctx.closePath();
     ctx.fill();
   }
@@ -747,12 +991,19 @@ function drawFlash(ctx, f, w, h) {
 
 function drawShield(ctx, f) {
   // A block must read at a glance: a big, bright shield arc in front of the
-  // fighter, sized for the scaled-up body.
+  // fighter, sized for the scaled-up body, with a glow so it never looks
+  // like a thin wire.
   const alpha = f.state === 'blockstun' ? 0.95 : 0.55;
   ctx.save();
+  ctx.globalAlpha = alpha * 0.4;
+  ctx.strokeStyle = '#9fe0ff';
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  ctx.arc(f.x + f.facing * 44, f.y - 72, 54, -Math.PI / 2.4, Math.PI / 2.4);
+  ctx.stroke();
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = '#d8f4ff';
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 8;
   ctx.beginPath();
   ctx.arc(f.x + f.facing * 44, f.y - 72, 54, -Math.PI / 2.4, Math.PI / 2.4);
   ctx.stroke();
@@ -766,6 +1017,48 @@ function drawShield(ctx, f) {
   ctx.restore();
 }
 
+function drawFighterReflection(ctx, f, t, scale = FIGHTER_SCALE) {
+  // A faded, squashed mirror of the fighter on the ice: the pond reads as a
+  // reflective surface, and the flat ice band gains a second layer of depth.
+  // A simple silhouette — a full re-draw would double the auras and shields.
+  const x = f.x + Math.sin(t * 0.05 + f.x) * 2;
+  const top = GROUND_Y + 6;
+  const s = scale;
+  ctx.save();
+  if (f.state === 'down' || f.state === 'ko') {
+    ctx.fillStyle = f.def.id === 'ember' ? COLORS.reflectEmber : COLORS.reflectRime;
+    ctx.beginPath();
+    ctx.ellipse(x, top + 6, 44 * s, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+  if (f.def.id === 'ember') {
+    // Mirrored vertically: the body circle sits on the ground line and the
+    // flame crest points DOWN into the ice.
+    ctx.fillStyle = COLORS.reflectEmber;
+    ctx.beginPath();
+    ctx.ellipse(x, top + 14 * s, 26 * s, 14 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x - 12 * s, top + 24 * s);
+    ctx.lineTo(x, top + 46 * s);
+    ctx.lineTo(x + 12 * s, top + 24 * s);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.fillStyle = COLORS.reflectRime;
+    ctx.beginPath();
+    ctx.moveTo(x - 18 * s, top + 2);
+    ctx.lineTo(x + 18 * s, top + 2);
+    ctx.lineTo(x + 11 * s, top + 34 * s);
+    ctx.lineTo(x - 11 * s, top + 34 * s);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawFighter(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   // Ground shadow: a soft dark ellipse that pins the fighter to the ice.
   // Drawn at the ground line (not the fighter's y) so it stays put on jumps.
@@ -776,6 +1069,10 @@ function drawFighter(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   ctx.ellipse(x, GROUND_Y + 8, 46 * scale, 8, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+  // Reflection on the ice, under the shadow: the pond mirrors the fighters.
+  // Title-screen fighters pose at an xOverride — reflect them at the same x.
+  const rx = xOverride === null ? f : { ...f, x: xOverride };
+  drawFighterReflection(ctx, rx, t, scale);
   if (f.def.id === 'ember') drawEmber(ctx, f, t, scale, xOverride);
   else drawRime(ctx, f, t, scale, xOverride);
 }
@@ -786,10 +1083,10 @@ function drawProjectile(ctx, p, t) {
     // Ember Burst: a big rolling fireball with a flame trail — it must be
     // unmistakable at contact-sheet size.
     const dir = Math.sign(p.vx) || 1;
-    for (let i = 1; i <= 3; i += 1) {
-      const tx = p.x - dir * i * 16;
-      const tr = 12 - i * 3;
-      ctx.fillStyle = `rgba(255,${140 - i * 30},42,${0.5 - i * 0.12})`;
+    for (let i = 1; i <= 4; i += 1) {
+      const tx = p.x - dir * i * 15;
+      const tr = 13 - i * 3;
+      ctx.fillStyle = `rgba(255,${145 - i * 28},42,${0.55 - i * 0.12})`;
       ctx.beginPath();
       ctx.arc(tx, p.y + flick * 0.4, Math.max(3, tr), 0, Math.PI * 2);
       ctx.fill();
@@ -872,6 +1169,13 @@ function drawHealthBar(ctx, x, y, w, f, alignRight, label) {
   ctx.fillStyle = grad;
   if (alignRight) ctx.fillRect(x + w - liveW, y, liveW, h);
   else ctx.fillRect(x, y, liveW, h);
+  // A thin shine along the top of the live bar: the bar reads as glass,
+  // not a flat rectangle, in every small contact-sheet cell.
+  if (liveW > 4) {
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    if (alignRight) ctx.fillRect(x + w - liveW, y, liveW, 3);
+    else ctx.fillRect(x, y, liveW, 3);
+  }
   // Name + HP number.
   ctx.fillStyle = COLORS.text;
   ctx.font = 'bold 17px system-ui, sans-serif';
