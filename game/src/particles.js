@@ -1,8 +1,8 @@
 // Particles and screen shake: hit sparks, landing dust, floating damage numbers,
-// impact rings. Pure state + drawing; the world owns one instance and feeds it
-// combat events.
+// impact rings, ice shards. Pure state + drawing; the world owns one instance
+// and feeds it combat events.
 export function createParticles() {
-  return { sparks: [], dust: [], numbers: [], rings: [], shake: 0 };
+  return { sparks: [], dust: [], numbers: [], rings: [], shards: [], shake: 0 };
 }
 
 export function spawnSparks(p, x, y, color, count = 10, speed = 5) {
@@ -46,6 +46,28 @@ export function spawnRing(p, x, y, color, maxR = 70) {
   p.rings.push({ x, y, color, r: 8, maxR, life: 18, maxLife: 18 });
 }
 
+// Ice shards: small spinning triangles that burst from a heavy hit or a KO
+// and tumble to the ice. A third particle shape beside sparks and dust, so a
+// big hit reads as a shatter, not just a flash.
+export function spawnShards(p, x, y, color, count = 10) {
+  for (let i = 0; i < count; i += 1) {
+    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.6;
+    const v = 3 + Math.random() * 4;
+    p.shards.push({
+      x,
+      y,
+      vx: Math.cos(angle) * v,
+      vy: Math.sin(angle) * v - 2.5,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 0.5,
+      life: 26 + Math.floor(Math.random() * 10),
+      maxLife: 34,
+      color,
+      size: 5 + Math.random() * 6,
+    });
+  }
+}
+
 export function addShake(p, amount) {
   p.shake = Math.min(10, Math.max(p.shake, amount));
 }
@@ -76,6 +98,14 @@ export function updateParticles(p) {
     r.life -= 1;
   }
   p.rings = p.rings.filter((r) => r.life > 0);
+  for (const s of p.shards) {
+    s.x += s.vx;
+    s.y += s.vy;
+    s.vy += 0.3;
+    s.rot += s.vr;
+    s.life -= 1;
+  }
+  p.shards = p.shards.filter((s) => s.life > 0 && s.y < 720);
   if (p.shake > 0) p.shake *= 0.82;
   if (p.shake < 0.3) p.shake = 0;
 }
@@ -133,6 +163,23 @@ export function drawParticles(ctx, p) {
     ctx.beginPath();
     ctx.arc(r.x, r.y, r.r * 0.62, 0, Math.PI * 2);
     ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // Ice shards: pale triangles tumbling out of a heavy hit.
+  for (const s of p.shards) {
+    const a = Math.max(0, s.life / s.maxLife);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.rot);
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.moveTo(0, -s.size);
+    ctx.lineTo(s.size * 0.7, s.size * 0.6);
+    ctx.lineTo(-s.size * 0.7, s.size * 0.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
   ctx.globalAlpha = 1;
   for (const n of p.numbers) {
