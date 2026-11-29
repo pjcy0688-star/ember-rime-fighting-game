@@ -157,6 +157,12 @@ function fighterPose(f) {
       p.armFront = 0.7;
       p.armBack = 0.7;
       p.lean = 0.18 * f.facing;
+    } else if (f.attack === 'throw') {
+      // A grab: both arms shoot forward, body lunges in.
+      p.armFront = 1;
+      p.armBack = 0.8;
+      p.lean = 0.22 * f.facing;
+      p.legFront = 0.4;
     } else if (f.attack === 'airkick') {
       p.legFront = 1;
       p.crouch = -0.05;
