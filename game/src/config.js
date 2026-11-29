@@ -61,8 +61,8 @@ export const CONFIG = {
     // fighters need dark rims and a coloured halo to separate from the stage.
     emberOutline: '#7a1e00',
     rimeOutline: '#0b2a3a',
-    emberGlow: 'rgba(255,122,42,0.38)',
-    rimeGlow: 'rgba(127,212,255,0.34)',
+    emberGlow: 'rgba(255,122,42,0.45)',
+    rimeGlow: 'rgba(127,212,255,0.42)',
     groundShadow: 'rgba(6,10,14,0.38)',
     sparkEmber: '#ffb347',
     sparkRime: '#9fe0ff',
@@ -90,5 +90,14 @@ export const CONFIG = {
     rimeDeep: '#4d9fd8',
     rimWarm: 'rgba(255,217,160,0.75)',
     rimCold: 'rgba(255,255,255,0.85)',
+    // v7: the moon was a flat yellow disc and the sky's middle band empty.
+    moonCore: '#ffedb8',
+    moonRim: '#f2b95c',
+    mist: 'rgba(190,210,235,0.10)',
+    iceBubble: 'rgba(255,255,255,0.35)',
+    // v7: fighter reflections in the ice — faded mirrored silhouettes that
+    // pin the fighters to the pond and give the flat ice band depth.
+    reflectEmber: 'rgba(255,110,42,0.20)',
+    reflectRime: 'rgba(127,212,255,0.18)',
   },
 };
