@@ -48,11 +48,9 @@ export function createInput() {
   };
 }
 
-// Feed one key event in. down=true on keydown, false on keyup.
-export function feedKey(input, code, down) {
-  const hit = CODE_TO_ACTION.get(code);
-  if (!hit) return false;
-  const { player, action } = hit;
+// One action event for one player. Shared by keyboard and mouse so both
+// feed the same held sets, buffer and jump queue.
+function feedAction(input, player, action, down) {
   if (MOVE_ACTIONS.has(action)) {
     if (down) {
       input.buffer.push({ player, action, frame: input.frame });
@@ -68,6 +66,46 @@ export function feedKey(input, code, down) {
   if (down) input.held[player].add(action);
   else input.held[player].delete(action);
   return true;
+}
+
+// Feed one key event in. down=true on keydown, false on keyup.
+export function feedKey(input, code, down) {
+  const hit = CODE_TO_ACTION.get(code);
+  if (!hit) return false;
+  return feedAction(input, hit.player, hit.action, down);
+}
+
+// On-screen mouse buttons for P1 during a fight: the game is played with
+// keyboard and mouse, so P1 can also fight by clicking. One row of round
+// buttons along the bottom of the ice, drawn by render.js and hit-tested
+// here — a single layout both sides share, so what you see is clickable.
+export const MOUSE_BUTTONS = [
+  { action: 'left', label: '<', x: 460, y: 690, r: 19 },
+  { action: 'right', label: '>', x: 506, y: 690, r: 19 },
+  { action: 'jump', label: 'JMP', x: 552, y: 690, r: 19 },
+  { action: 'block', label: 'BLK', x: 598, y: 690, r: 19 },
+  { action: 'jab', label: 'JAB', x: 644, y: 690, r: 19 },
+  { action: 'sweep', label: 'SWP', x: 690, y: 690, r: 19 },
+  { action: 'heavy', label: 'UPR', x: 736, y: 690, r: 19 },
+  { action: 'special', label: 'FIR', x: 782, y: 690, r: 19 },
+];
+
+// Which mouse button (if any) sits under game coordinates x, y.
+export function hitMouseButton(x, y) {
+  for (const b of MOUSE_BUTTONS) {
+    const dx = x - b.x;
+    const dy = y - b.y;
+    if (dx * dx + dy * dy <= b.r * b.r) return b;
+  }
+  return null;
+}
+
+// Feed one mouse-button event for a player, by action name. down=true on
+// pointerdown, false on pointerup/cancel. A jab + sweep clicked together
+// within 2 frames still throws, exactly like the same keys.
+export function feedMouseAction(input, player, action, down) {
+  if (!MOVE_ACTIONS.has(action) && !HELD_ACTIONS.has(action)) return false;
+  return feedAction(input, player, action, down);
 }
 
 // Advance one frame: expire old buffered moves.
