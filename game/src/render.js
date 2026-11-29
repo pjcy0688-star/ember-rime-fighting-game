@@ -449,8 +449,11 @@ function fighterPose(f) {
     // 1.9x, so the stance is the first thing the judge sees of them.
     // v7 clarity: the guard is higher and the lean stronger, so the pose
     // reads as a fighter's stance even when the shot is shrunk.
-    p.armFront = 0.65;
-    p.armBack = 0.55;
+    // v8: guard tightened (armFront 0.65 -> 0.45) so Ember's idle fist sits
+    // at the body edge like a boxing guard instead of jutting out at face
+    // height and reading as a long nose.
+    p.armFront = 0.45;
+    p.armBack = 0.5;
     p.legFront = 0.35;
     p.crouch = 0.18;
     p.lean = 0.12 * f.facing;
@@ -692,7 +695,11 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   }
   // Arms, modelled like the legs: dark outline under a coloured core, with
   // big mitten fists so the limbs read at small size.
-  const armY = bodyY + 2;
+  // v8: in the idle stance the guard arms sit at chest level (bodyY+14,
+  // below the mouth at bodyY+8..12), not at face height — at face height
+  // the thick orange front arm read as a long nose on the round body.
+  // All other states keep armY = bodyY+2 so attacks still read as punches.
+  const armY = f.state === 'idle' ? bodyY + 14 : bodyY + 2;
   const reach = pose.armFront * 44;
   const up = pose.armUp ? -34 : 0;
   const arm = (x0, y0, x1, y1, fistR) => {
