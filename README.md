@@ -6,4 +6,17 @@
 
 A complete two-player fighting game for make.fun's best-two-player-fighting-game bounty. Ember, a fast flame spirit, duels Rime, a slow frost spirit, on a frozen pond. Two fighters on one keyboard, best of three, 60-second rounds, with jabs, sweeps, uppercuts, fireballs, blocks, meter and KO slow-mo.
 
+## Controls (one keyboard, two players)
+
+| | P1 — Ember | P2 — Rime |
+|---|---|---|
+| Move | A / D | ← / → |
+| Jump | W | ↑ |
+| Block (hold) | S | ↓ |
+| Jab | F | , |
+| Sweep | G | . |
+| Uppercut | H | / |
+| Fireball (25 meter) | T | ’ |
+| Throw — jab + sweep together, point-blank, unblockable, beats block | F + G | , + . |
+
 `main.ts` copies `game/` and `screenshots/` to `/output` and writes `/output/dossier.json`.
