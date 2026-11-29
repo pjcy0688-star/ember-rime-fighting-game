@@ -784,6 +784,10 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   const up = pose.armUp ? -34 : 0;
   const armBent = (sx, sy, ex, ey, fx, fy, fistR) => {
     ctx.lineCap = 'round';
+    // v13: the elbow is a sharp V (shoulder -> elbow -> fist doubles back);
+    // a miter join extends a long spike out of the joint at 2.1x title
+    // scale. Round joins keep the elbow a clean bend.
+    ctx.lineJoin = 'round';
     ctx.strokeStyle = f.def.dark;
     ctx.lineWidth = 11;
     ctx.beginPath();
@@ -820,9 +824,46 @@ function drawEmber(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
     ctx.arc(fx * f.facing, fy, 9, 0, Math.PI * 2);
     ctx.fill();
   }
+  // Title cover: a fireball forming in the extended fist — the cast reads
+  // as a cast, not a punch. Drawn in fighter-local coordinates, so it
+  // scales with the title fighter (local r 23 renders as the v10
+  // fireball's r 44 at 1.9x). A short flame tail points back toward Ember
+  // so the direction of the cast reads. Set by stageStart (shots.js);
+  // never set in a real match.
+  if (f.titleCast) {
+    const bx = fx * f.facing;
+    const by = fy;
+    for (let i = 1; i <= 3; i += 1) {
+      const tx = (fx - i * 11) * f.facing;
+      const tr = 8.5 - i * 2;
+      ctx.fillStyle = `rgba(255,${150 - i * 22},42,${0.55 - i * 0.12})`;
+      ctx.beginPath();
+      ctx.arc(tx, by + Math.sin(t * 0.6 + i) * 1.5, Math.max(3, tr), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const halo = ctx.createRadialGradient(bx, by, 2, bx, by, 32);
+    halo.addColorStop(0, 'rgba(255,150,60,0.5)');
+    halo.addColorStop(1, 'rgba(255,90,42,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(bx, by, 32, 0, Math.PI * 2);
+    ctx.fill();
+    const g = ctx.createRadialGradient(bx, by, 1, bx, by, 23);
+    g.addColorStop(0, '#fff3c4');
+    g.addColorStop(0.45, COLORS.fire);
+    g.addColorStop(1, 'rgba(255,90,42,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(bx, by, 23, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath();
+    ctx.arc(bx, by, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
   if (f.flash > 0) drawFlash(ctx, f, 44, 140);
-  if (f.state === 'block' || f.state === 'blockstun') drawShield(ctx, f);
+  if (f.state === 'block' || f.state === 'blockstun') drawShield(ctx, f, xOverride, scale / FIGHTER_SCALE);
 }
 
 function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
@@ -1153,6 +1194,9 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   const up = pose.armUp ? -40 : 0;
   const armBent = (sx, sy, ex, ey, fx, fy) => {
     ctx.lineCap = 'round';
+    // v13: round elbow joins (see Ember's armBent) — a miter join spikes
+    // out of the sharp elbow V at 2.1x title scale.
+    ctx.lineJoin = 'round';
     ctx.strokeStyle = '#0b2a3a';
     ctx.lineWidth = 10;
     ctx.beginPath();
@@ -1198,7 +1242,7 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
   }
   ctx.restore();
   if (f.flash > 0) drawFlash(ctx, f, 38, 150);
-  if (f.state === 'block' || f.state === 'blockstun') drawShield(ctx, f);
+  if (f.state === 'block' || f.state === 'blockstun') drawShield(ctx, f, xOverride, scale / FIGHTER_SCALE);
 }
 
 
@@ -1217,29 +1261,39 @@ function drawFlash(ctx, f, w, h) {
   ctx.restore();
 }
 
-function drawShield(ctx, f) {
+function drawShield(ctx, f, xOverride = null, shieldScale = 1) {
   // A block must read at a glance: a big, bright shield arc in front of the
   // fighter, sized for the scaled-up body, with a glow so it never looks
   // like a thin wire.
+  // The shield is drawn in world coordinates (after the fighter's local
+  // transform is restored), so it takes the fighter's drawn position and
+  // scale explicitly. In-game shieldScale is 1 — the geometry is byte-for-
+  // byte the old one (44 / 72 / 54). On the title the fighters are drawn
+  // at 1.9x-2.1x at override positions, so the shield is drawn there too,
+  // scaled to match the fighter (scale / FIGHTER_SCALE), instead of
+  // landing at the fighter's world x in the middle of the screen.
   const alpha = f.state === 'blockstun' ? 0.95 : 0.55;
+  const cx = (xOverride === null ? f.x : xOverride) + f.facing * 44 * shieldScale;
+  const cy = f.y - 72 * shieldScale;
+  const r = 54 * shieldScale;
   ctx.save();
   ctx.globalAlpha = alpha * 0.4;
   ctx.strokeStyle = '#9fe0ff';
-  ctx.lineWidth = 13;
+  ctx.lineWidth = 13 * shieldScale;
   ctx.beginPath();
-  ctx.arc(f.x + f.facing * 44, f.y - 72, 54, -Math.PI / 2.4, Math.PI / 2.4);
+  ctx.arc(cx, cy, r, -Math.PI / 2.4, Math.PI / 2.4);
   ctx.stroke();
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = '#d8f4ff';
-  ctx.lineWidth = 8;
+  ctx.lineWidth = 8 * shieldScale;
   ctx.beginPath();
-  ctx.arc(f.x + f.facing * 44, f.y - 72, 54, -Math.PI / 2.4, Math.PI / 2.4);
+  ctx.arc(cx, cy, r, -Math.PI / 2.4, Math.PI / 2.4);
   ctx.stroke();
   ctx.globalAlpha = alpha * 0.45;
   ctx.fillStyle = '#9fe0ff';
   ctx.beginPath();
-  ctx.arc(f.x + f.facing * 44, f.y - 72, 54, -Math.PI / 2.4, Math.PI / 2.4);
-  ctx.lineTo(f.x + f.facing * 44, f.y - 72);
+  ctx.arc(cx, cy, r, -Math.PI / 2.4, Math.PI / 2.4);
+  ctx.lineTo(cx, cy);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -1553,8 +1607,13 @@ function drawTitle(ctx, world, t) {
   // the control table, facing each other across it.
   ctx.fillStyle = 'rgba(8,12,20,0.45)';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  drawFighter(ctx, a, t, 1.9, 215);
-  drawFighter(ctx, b, t, 1.9, 1065);
+  // v13: 2.1x (up from 1.9x) and in signature poses — Ember casting a
+  // fireball, Rime blocking (set by stageStart in shots.js) — so the cover
+  // reads as an attack-vs-defense moment, not two mannequins standing
+  // still. 2.1x still clears the table (the fireball's right edge stops
+  // ~30px short of the Move column) and the "Press Enter" line.
+  drawFighter(ctx, a, t, 2.1, 215);
+  drawFighter(ctx, b, t, 2.1, 1065);
   ctx.textAlign = 'center';
   ctx.fillStyle = COLORS.banner;
   ctx.font = 'bold 96px system-ui, sans-serif';
