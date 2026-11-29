@@ -92,22 +92,30 @@ function stagePlay(world, input) {
 function stageSpecial(world, input) {
   startMatch(world);
   world.fighters[0].meter = 100;
+  world.fighters[1].meter = 100;
   runFrames(world, input, 100, null); // intro
   runFrames(world, input, 45, (f, inp) => {
     if (f === 5) feedKey(inp, 'KeyT', true);
     feedKey(inp, 'ArrowDown', f >= 18);
   });
   const [a, b] = world.fighters;
-  // Freeze the fireball mid-flight, clear of the campfire, with Rime blocking.
-  // v12: the ball sits ~65% across the Ember->Rime gap (x 690 of 430->830),
-  // well past the campfire (640) and still short of Rime's shield, so the
-  // shot shows the projectile's RANGE — it has travelled, not just left
-  // the fist. The flame trail trails behind it back toward Ember.
+  // Freeze a projectile clash: both specials in the air at once, about to
+  // meet in the middle of the stage. v18: the fireball alone sold only
+  // half the moveset — Rime's frost shard (a sharp ice diamond, a
+  // completely different projectile) never appeared in any screenshot.
+  // The fireball sits ~56% across the Ember->Rime gap (x 655 of 430->830)
+  // and the shard ~79% (x 745), so the two cores are ~20px apart and
+  // about to meet; the halos just touch, so the clash reads. Each
+  // projectile's trail points back toward the fighter who fired it.
+  // The block is already shown on the title screen (Rime blocking with
+  // the shield), so this shot no longer needs to carry it.
   a.x = 430;
   b.x = 830;
+  a.facing = 1;
+  b.facing = -1;
   world.projectiles.length = 0;
   world.projectiles.push({
-    x: 690,
+    x: 655,
     y: CONFIG.GROUND_Y - 62,
     vx: 9,
     width: 26,
@@ -116,17 +124,37 @@ function stageSpecial(world, input) {
     move: a.def.moves.special,
     life: 240,
   });
-  spawnSparks(world.particles, 662, CONFIG.GROUND_Y - 62, '#ff7a2a', 10, 2);
+  world.projectiles.push({
+    x: 745,
+    y: CONFIG.GROUND_Y - 62,
+    vx: -6.5,
+    width: 42,
+    height: 30,
+    owner: 1,
+    move: b.def.moves.special,
+    life: 240,
+  });
+  spawnSparks(world.particles, 627, CONFIG.GROUND_Y - 62, '#ff7a2a', 10, 2);
   // A ring around the fireball's glow: the projectile reads as a burst, not a dot.
-  spawnRing(world.particles, 690, CONFIG.GROUND_Y - 62, '#ff7a2a', 56);
+  spawnRing(world.particles, 655, CONFIG.GROUND_Y - 62, '#ff7a2a', 56);
+  // A ring around the frost shard: the second projectile reads as clearly as the first.
+  spawnRing(world.particles, 745, CONFIG.GROUND_Y - 62, '#9fe0ff', 48);
+  spawnSparks(world.particles, 775, CONFIG.GROUND_Y - 62, '#9fe0ff', 8, 2);
   for (let i = 0; i < 6; i += 1) updateParticles(world.particles);
   a.meter = 75; // the special cost 25
-  b.state = 'block';
-  b.blockFlash = 10;
+  b.meter = 75; // Rime's special cost 25 too
+  // Both fighters in their casting poses — arms extended toward each
+  // other, fists glowing, as if they have just fired. Staging only; the
+  // in-game specials are untouched.
+  a.state = 'attack';
+  a.attack = 'special';
+  a.attackFrame = 14;
+  b.state = 'attack';
+  b.attack = 'special';
+  b.attackFrame = 15;
   b.hp = 84;
   a.hp = 100;
   world.timer = 52 * 60;
-  spawnSparks(world.particles, b.x - 30, CONFIG.GROUND_Y - 60, '#d8f4ff', 12, 3);
 }
 
 function stageKo(world) {
