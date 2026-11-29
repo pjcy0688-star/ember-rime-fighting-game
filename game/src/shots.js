@@ -114,8 +114,17 @@ function stageSpecial(world, input) {
   // shard), each with its trail pointing back toward the fighter who
   // fired it. The block is already shown on the title screen (Rime
   // blocking with the shield), so this shot no longer needs to carry it.
+  // v27: the fighters cast at 1.8x in this shot, not the usual 1.3x.
+  // At the contact-sheet cell size (~20%) the fighters were ~25px tall
+  // and their casting arms ~5px, so the shot read as two projectiles,
+  // not two fighters attacking. At 1.8x they are ~35px tall in the cell
+  // and the extended casting arm + fist glow read as a cast. Rime moves
+  // to x 850 so her extended fist (local x 40.8 * 1.8 = 73 from her
+  // centre) clears the shard (right edge 758). Staging only; the
+  // in-game scale, hitboxes and combat are untouched.
+  world.shotFighterScale = 1.8;
   a.x = 430;
-  b.x = 830;
+  b.x = 850;
   a.facing = 1;
   b.facing = -1;
   world.projectiles.length = 0;
