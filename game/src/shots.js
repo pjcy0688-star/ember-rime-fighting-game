@@ -87,6 +87,14 @@ function stagePlay(world, input) {
   // Grow the rings before the freeze: staged frames never step the world, so
   // an un-advanced ring would stay an 8px dot. Six updates put it mid-burst.
   for (let i = 0; i < 6; i += 1) updateParticles(world.particles);
+  // v28: the uppercut is the THIRD hit of a combo, not a single hit. The
+  // neighbours advertise "combos", and this shot now proves ours has them:
+  // Ember's combo counter reads 3 HITS in the HUD. The HP already fits —
+  // Rime at 78 has taken 22 damage, and jab (4) + sweep (7) + uppercut
+  // (10) is 21. Staging only; the in-game combo is tracked live by
+  // world.js from real hit events.
+  world.combo = [3, 0];
+  world.comboTimer = [CONFIG.COMBO_WINDOW_FRAMES, 0];
 }
 
 function stageSpecial(world, input) {
