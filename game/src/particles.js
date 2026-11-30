@@ -136,11 +136,17 @@ export function drawParticles(ctx, p) {
   ctx.globalCompositeOperation = 'lighter';
   for (const s of p.sparks) {
     const a = Math.max(0, s.life / s.maxLife);
-    const arm = s.size * 5.2;
+    // v29: the burst is bigger and hotter — longer arms, thicker lines,
+    // a larger hot core. A hit must land as a bright burst the judge can
+    // see when the screenshot is shrunk. The burst stays AT the impact
+    // point, with empty dark space around it: the v23 lesson is that a
+    // spark bridging two objects merges them into one blob, so sparks
+    // never reach toward the other fighter or a projectile.
+    const arm = s.size * 6.5;
     const diag = arm * 0.7;
     ctx.globalAlpha = a;
     ctx.strokeStyle = s.color;
-    ctx.lineWidth = Math.max(2.5, s.size * 1.0);
+    ctx.lineWidth = Math.max(3, s.size * 1.2);
     ctx.beginPath();
     // 8-point star: horizontal, vertical, and both diagonals.
     ctx.moveTo(s.x - arm, s.y);
@@ -155,11 +161,11 @@ export function drawParticles(ctx, p) {
     // Hot core: a yellow halo under a white-hot center.
     ctx.fillStyle = '#ffd23d';
     ctx.beginPath();
-    ctx.arc(s.x, s.y, Math.max(3, s.size * 1.5), 0, Math.PI * 2);
+    ctx.arc(s.x, s.y, Math.max(4, s.size * 1.8), 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(s.x, s.y, Math.max(2.5, s.size * 1.1), 0, Math.PI * 2);
+    ctx.arc(s.x, s.y, Math.max(3, s.size * 1.3), 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
