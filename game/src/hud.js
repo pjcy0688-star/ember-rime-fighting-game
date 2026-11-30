@@ -11,13 +11,39 @@ const { WIDTH, HEIGHT, COLORS } = CONFIG;
 
 // ---------- HUD ----------
 
+// Health-bar and meter colours, one pair per fighter: the bar matches the
+// body, so the HUD reads whose bar is whose even at cell size.
+const BAR_COLORS = {
+  ember: ['#ff8a3d', '#e8380c'],
+  rime: ['#a5e6ff', '#2f9fd8'],
+  terra: ['#d8c08a', '#8a6f3f'],
+  gale: ['#a9f5dd', '#2fae86'],
+};
+const METER_COLORS = {
+  ember: '#ff9a3d',
+  rime: '#6fd2ff',
+  terra: '#d8c08a',
+  gale: '#8ff5d2',
+};
+const COMBO_COLORS = {
+  ember: '#ff8a3d',
+  rime: '#7fd4ff',
+  terra: '#d8c08a',
+  gale: '#8ff5d2',
+};
+
 function drawHealthBar(ctx, x, y, w, f, alignRight, label) {
   const h = 24;
-  const frac = Math.max(0, f.hp / 100);
+  // v29: the bar shakes for the 6 frames of the hit flash — the damage
+  // lands in the HUD as well as on the fighter. Draw only; the numbers
+  // underneath never move.
+  if (f.flash > 0) x += f.flash % 2 === 0 ? 3 : -3;
+  const maxHp = f.def.maxHp || 100;
+  const frac = Math.max(0, f.hp / maxHp);
   if (f._displayHp === undefined) f._displayHp = f.hp;
   f._displayHp += (f.hp - f._displayHp) * 0.08;
   if (Math.abs(f._displayHp - f.hp) < 0.2) f._displayHp = f.hp;
-  const chipFrac = Math.max(0, f._displayHp / 100);
+  const chipFrac = Math.max(0, f._displayHp / maxHp);
   ctx.fillStyle = 'rgba(8,12,16,0.75)';
   roundRect(ctx, x - 3, y - 3, w + 6, h + 6, 6);
   ctx.fill();
@@ -28,13 +54,9 @@ function drawHealthBar(ctx, x, y, w, f, alignRight, label) {
   if (alignRight) ctx.fillRect(x + w - chipW, y, chipW, h);
   else ctx.fillRect(x, y, chipW, h);
   const grad = ctx.createLinearGradient(x, y, x + w, y);
-  if (f.def.id === 'ember') {
-    grad.addColorStop(0, '#ff8a3d');
-    grad.addColorStop(1, '#e8380c');
-  } else {
-    grad.addColorStop(0, '#a5e6ff');
-    grad.addColorStop(1, '#2f9fd8');
-  }
+  const [barA, barB] = BAR_COLORS[f.def.id] || BAR_COLORS.ember;
+  grad.addColorStop(0, barA);
+  grad.addColorStop(1, barB);
   ctx.fillStyle = grad;
   if (alignRight) ctx.fillRect(x + w - liveW, y, liveW, h);
   else ctx.fillRect(x, y, liveW, h);
@@ -76,7 +98,7 @@ function drawMeterBar(ctx, x, y, w, f, alignRight) {
   const frac = f.meter / 100;
   const fillW = w * frac;
   const full = f.meter >= 100;
-  ctx.fillStyle = full ? '#ffd94d' : f.def.id === 'ember' ? '#ff9a3d' : '#6fd2ff';
+  ctx.fillStyle = full ? '#ffd94d' : METER_COLORS[f.def.id] || METER_COLORS.ember;
   if (alignRight) ctx.fillRect(x + w - fillW, y, fillW, h);
   else ctx.fillRect(x, y, fillW, h);
   if (full) {
@@ -84,6 +106,35 @@ function drawMeterBar(ctx, x, y, w, f, alignRight) {
     ctx.font = 'bold 9px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('MAX', x + w / 2, y + 7);
+  }
+}
+
+// Guard pips: three small shields under each fighter's meter, filling
+// as they block consecutive hits. At three the guard breaks — the pips
+// are the warning, so the mechanic reads before it ever fires. Shown
+// only while a chain is building (0 blocks = no pips, no clutter).
+function drawGuardPips(ctx, world) {
+  const pairs = [
+    { f: world.fighters[0], x: 40, alignRight: false },
+    { f: world.fighters[1], x: 1240, alignRight: true },
+  ];
+  for (const { f, x, alignRight } of pairs) {
+    const n = f.blockChain || 0;
+    if (n <= 0) continue;
+    ctx.textAlign = alignRight ? 'right' : 'left';
+    ctx.fillStyle = COLORS.textDim;
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.fillText('GUARD', alignRight ? x - 78 : x + 78, 104);
+    for (let i = 0; i < 3; i += 1) {
+      const px = alignRight ? x - i * 20 : x + i * 20;
+      ctx.beginPath();
+      ctx.arc(px, 100, 5, 0, Math.PI * 2);
+      ctx.fillStyle = i < n ? '#ffd94d' : 'rgba(255,255,255,0.22)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
   }
 }
 
@@ -103,26 +154,27 @@ function drawCombo(ctx, world) {
     const { f, x, alignRight } = pairs[i];
     const n = world.combo[i];
     if (n < 2) continue;
-    const color = f.def.id === 'ember' ? '#ff8a3d' : '#7fd4ff';
+    const color = COMBO_COLORS[f.def.id] || COMBO_COLORS.ember;
     ctx.textAlign = alignRight ? 'right' : 'left';
     ctx.fillStyle = color;
     ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.fillText('COMBO', x, 108);
+    ctx.fillText('COMBO', x, 120);
     ctx.font = 'bold 34px system-ui, sans-serif';
     ctx.lineWidth = 6;
     ctx.strokeStyle = 'rgba(10,14,20,0.85)';
-    ctx.strokeText(`${n} HITS`, x, 140);
+    ctx.strokeText(`${n} HITS`, x, 152);
     ctx.fillStyle = color;
-    ctx.fillText(`${n} HITS`, x, 140);
+    ctx.fillText(`${n} HITS`, x, 152);
   }
 }
 
 export function drawHUD(ctx, world) {
   const [a, b] = world.fighters;
-  drawHealthBar(ctx, 40, 28, 500, a, false, 'EMBER  ·  P1');
-  drawHealthBar(ctx, 740, 28, 500, b, true, 'P2  ·  RIME');
+  drawHealthBar(ctx, 40, 28, 500, a, false, `${a.def.title}  ·  P1`);
+  drawHealthBar(ctx, 740, 28, 500, b, true, `P2  ·  ${b.def.title}`);
   drawMeterBar(ctx, 40, 58, 500, a, false);
   drawMeterBar(ctx, 740, 58, 500, b, true);
+  drawGuardPips(ctx, world);
   drawCombo(ctx, world);
   // Timer.
   const secs = Math.max(0, Math.ceil(world.timer / 60));
@@ -235,7 +287,7 @@ export function drawTitle(ctx, world, t) {
   ctx.fillText('— Duel on the Frozen Pond —', WIDTH / 2, 195);
   ctx.font = '20px system-ui, sans-serif';
   ctx.fillStyle = COLORS.textDim;
-  ctx.fillText('A two-player fighting game · keyboard + mouse, two fighters, best of three', WIDTH / 2, 232);
+  ctx.fillText('A two-player fighting game · keyboard + mouse · 4 fighters · best of three', WIDTH / 2, 232);
   // Control table. v21: enlarged to read at the contact-sheet cover scale
   // (768x480, 60%): rows 18px -> 22px (+22%), header bold 20px -> 24px,
   // pitch 30 -> 36px, and the key columns are bold so Rime's single-char
@@ -282,6 +334,12 @@ export function drawTitle(ctx, world, t) {
   ctx.fillStyle = COLORS.textDim;
   ctx.font = '15px system-ui, sans-serif';
   ctx.fillText('P pause · M mute · keyboard + mouse · original music ♪', WIDTH / 2, 655);
+  ctx.fillStyle = '#ffd94d';
+  ctx.font = 'bold 16px system-ui, sans-serif';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(10,14,20,0.85)';
+  ctx.strokeText('Block 3 hits in a row and your guard breaks · strike back within 10 frames after a block for a +50% COUNTER', WIDTH / 2, 682);
+  ctx.fillText('Block 3 hits in a row and your guard breaks · strike back within 10 frames after a block for a +50% COUNTER', WIDTH / 2, 682);
 }
 
 export function drawPause(ctx) {
