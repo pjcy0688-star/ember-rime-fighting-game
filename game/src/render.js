@@ -2,6 +2,7 @@
 // the fighters, the particles and the interface, in that order. All
 // drawing lives in stage.js, characters.js, projectile.js and hud.js;
 // this file only decides what is drawn when.
+import { CONFIG } from './config.js';
 import { drawParticles, shakeOffset } from './particles.js';
 import { drawStage, drawSnowfall } from './stage.js';
 import { drawProjectile } from './projectile.js';
@@ -14,10 +15,17 @@ import {
   drawPause,
   drawMatchEnd,
 } from './hud.js';
+import { drawSelect } from './select.js';
 
 // ---------- main draw ----------
 
 export function drawGame(ctx, world, t, paused) {
+  // Character select draws its own screen (stage + four portraits) and
+  // nothing else — no fight HUD, no fighters at their marks.
+  if (world.phase === 'select') {
+    drawSelect(ctx, world, t);
+    return;
+  }
   ctx.save();
   const off = shakeOffset(world.particles);
   ctx.translate(off.x, off.y);
@@ -48,6 +56,15 @@ export function drawGame(ctx, world, t, paused) {
     drawMouseButtons(ctx);
   }
   drawBanner(ctx, world, t);
+  // KO freeze-frame (v29): for the first 24 frames of the round end, a
+  // white flash fades over the frozen KO moment — the finish holds still
+  // under the K.O. banner instead of sliding straight into the next
+  // round. Draw only; the slow-mo timing underneath is untouched, and
+  // the staged KO shot (phaseFrame 60) never shows it.
+  if (world.phase === 'roundEnd' && world.koHappened && world.phaseFrame < 24) {
+    ctx.fillStyle = `rgba(255,255,255,${(0.3 * (24 - world.phaseFrame)) / 24})`;
+    ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+  }
   if (world.phase === 'matchEnd') drawMatchEnd(ctx, world);
   if (paused) drawPause(ctx);
 }
