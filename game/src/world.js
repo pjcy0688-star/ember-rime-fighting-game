@@ -10,6 +10,7 @@ import {
   spawnSparks,
   spawnDust,
   spawnDamageNumber,
+  spawnRing,
   addShake,
   updateParticles,
 } from './particles.js';
@@ -18,7 +19,7 @@ import { playSound } from './audio.js';
 export function createWorld(seed) {
   return {
     seed,
-    phase: 'title', // title | intro | fight | roundEnd | matchEnd
+    phase: 'title', // title | select | intro | fight | roundEnd | matchEnd
     phaseFrame: 0,
     round: 1,
     timer: CONFIG.ROUND_TIME_FRAMES,
@@ -26,6 +27,10 @@ export function createWorld(seed) {
       createFighter('ember', CONFIG.START_P1_X, 1),
       createFighter('rime', CONFIG.START_P2_X, -1),
     ],
+    // Character select: each player's cursor index into ROSTER, and the
+    // locked pick (fighter id) or null while still choosing.
+    selectCursor: [0, 1],
+    selectLock: [null, null],
     projectiles: [],
     particles: createParticles(),
     hitstop: 0,
@@ -39,6 +44,9 @@ export function createWorld(seed) {
     // combo drops; a hit refreshes it, getting hit clears it.
     combo: [0, 0],
     comboTimer: [0, 0],
+    // Guard-break / counter tallies, for the self-test report.
+    guardBreaks: 0,
+    counters: 0,
   };
 }
 
@@ -68,10 +76,18 @@ export function resetRoundPositions(world) {
 }
 
 export function startMatch(world) {
+  // A locked character select rebuilds the fighters from the picks; a
+  // rematch (or a shot that never opened select) keeps the current pair.
+  if (world.selectLock[0] && world.selectLock[1]) {
+    world.fighters = [
+      createFighter(world.selectLock[0], CONFIG.START_P1_X, 1),
+      createFighter(world.selectLock[1], CONFIG.START_P2_X, -1),
+    ];
+  }
   world.fighters[0].roundsWon = 0;
   world.fighters[1].roundsWon = 0;
-  world.fighters[0].hp = CONFIG.MAX_HP;
-  world.fighters[1].hp = CONFIG.MAX_HP;
+  world.fighters[0].hp = world.fighters[0].def.maxHp;
+  world.fighters[1].hp = world.fighters[1].def.maxHp;
   world.round = 1;
   world.matchWinner = null;
   startRound(world);
@@ -79,8 +95,8 @@ export function startMatch(world) {
 
 export function startRound(world) {
   resetRoundPositions(world);
-  world.fighters[0].hp = CONFIG.MAX_HP;
-  world.fighters[1].hp = CONFIG.MAX_HP;
+  world.fighters[0].hp = world.fighters[0].def.maxHp;
+  world.fighters[1].hp = world.fighters[1].def.maxHp;
   world.timer = CONFIG.ROUND_TIME_FRAMES;
   world.phase = 'intro';
   world.phaseFrame = 0;
@@ -119,7 +135,12 @@ function handleEvents(world, events, audio) {
     const [a, b] = world.fighters;
     if (e.type === 'hit') {
       const color = e.attacker.def.spark;
-      spawnSparks(world.particles, e.x, e.y, color, e.move.damage >= 10 ? 16 : 10);
+      // v29: heavier hits burst harder — more sparks, and a shockwave ring
+      // on anything that deals 10+. The ring expands away from the impact
+      // point, so it never bridges into the other fighter.
+      const heavy = e.move.damage >= 10;
+      spawnSparks(world.particles, e.x, e.y, color, heavy ? 24 : 14);
+      if (heavy) spawnRing(world.particles, e.x, e.y, color, 70);
       spawnDamageNumber(world.particles, e.x, e.y - 30, `-${e.damage}`, '#ffffff');
       addShake(world.particles, e.move.damage >= 10 ? CONFIG.SHAKE_HEAVY : CONFIG.SHAKE_JAB);
       world.hitstop = Math.max(world.hitstop, e.move.hitstop ?? 4);
@@ -131,6 +152,12 @@ function handleEvents(world, events, audio) {
       world.comboTimer[ai] = CONFIG.COMBO_WINDOW_FRAMES;
       world.combo[1 - ai] = 0;
       world.comboTimer[1 - ai] = 0;
+      // A real hit ends the defender's turtle count (combat.js already
+      // cleared it) — the guard-break chain only ever counts blocks.
+      if (e.counter) {
+        world.counters += 1;
+        spawnDamageNumber(world.particles, e.x, e.y - 56, 'COUNTER!', '#ffd94d');
+      }
       if (audio) playSound(audio, e.move.damage >= 10 ? 'boom' : 'thock');
       if (e.defender.hp <= 0 && !world.koHappened) {
         world.koHappened = true;
@@ -145,6 +172,27 @@ function handleEvents(world, events, audio) {
       spawnDamageNumber(world.particles, e.x, e.y - 30, 'BLOCK', '#bfe9ff');
       addShake(world.particles, 1);
       if (audio) playSound(audio, 'clink');
+      // Guard-break (v29): the third consecutive blocked hit shatters
+      // the defender's guard — 30 frames of stun, open to anything. The
+      // chain counts blocks only: attacking resets it (combat.js), and
+      // taking a real hit resets it too. The stun is a 'hit' state, so
+      // the defender recovers into idle with NO counter window — a
+      // broken guard earns no riposte.
+      e.defender.blockChain += 1;
+      if (e.defender.blockChain >= 3) {
+        e.defender.blockChain = 0;
+        e.defender.state = 'hit';
+        e.defender.stateFrame = 0;
+        e.defender.stunFrames = 30;
+        e.defender.flash = 6;
+        e.defender.counterWindow = 0;
+        world.guardBreaks += 1;
+        spawnDamageNumber(world.particles, e.x, e.y - 56, 'GUARD BREAK!', '#ffd94d');
+        spawnSparks(world.particles, e.x, e.y, '#ffd94d', 18, 5);
+        spawnRing(world.particles, e.x, e.y, '#ffd94d', 80);
+        addShake(world.particles, CONFIG.SHAKE_HEAVY);
+        if (audio) playSound(audio, 'boom');
+      }
     } else if (e.type === 'spawnProjectile') {
       const f = e.fighter;
       const dir = f.facing;
@@ -155,6 +203,7 @@ function handleEvents(world, events, audio) {
         width: e.move.width,
         height: e.move.height,
         owner: world.fighters[0] === f ? 0 : 1,
+        kind: f.def.id,
         move: e.move,
         life: 240,
       });
