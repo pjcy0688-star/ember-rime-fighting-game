@@ -34,6 +34,11 @@ export function createWorld(seed) {
     roundWinner: null, // 0 | 1 | 'draw'
     matchWinner: null,
     koHappened: false,
+    // Combo: consecutive hits landed by each fighter (display only — it
+    // never changes combat). comboTimer is the frames left before the
+    // combo drops; a hit refreshes it, getting hit clears it.
+    combo: [0, 0],
+    comboTimer: [0, 0],
   };
 }
 
@@ -81,6 +86,8 @@ export function startRound(world) {
   world.phaseFrame = 0;
   world.roundWinner = null;
   world.koHappened = false;
+  world.combo = [0, 0];
+  world.comboTimer = [0, 0];
   world.banner = { text: `ROUND ${world.round}`, sub: '', frames: 70 };
 }
 
@@ -116,6 +123,14 @@ function handleEvents(world, events, audio) {
       spawnDamageNumber(world.particles, e.x, e.y - 30, `-${e.damage}`, '#ffffff');
       addShake(world.particles, e.move.damage >= 10 ? CONFIG.SHAKE_HEAVY : CONFIG.SHAKE_JAB);
       world.hitstop = Math.max(world.hitstop, e.move.hitstop ?? 4);
+      // Combo (display only): the attacker strings another hit onto the
+      // chain and refreshes the window; getting hit breaks your own chain.
+      // Blocked hits never count — a combo is consecutive UNBLOCKED hits.
+      const ai = world.fighters[0] === e.attacker ? 0 : 1;
+      world.combo[ai] += 1;
+      world.comboTimer[ai] = CONFIG.COMBO_WINDOW_FRAMES;
+      world.combo[1 - ai] = 0;
+      world.comboTimer[1 - ai] = 0;
       if (audio) playSound(audio, e.move.damage >= 10 ? 'boom' : 'thock');
       if (e.defender.hp <= 0 && !world.koHappened) {
         world.koHappened = true;
@@ -230,6 +245,16 @@ export function stepWorld(world, input, audio) {
   resolveCombat(world.fighters, world.projectiles, events);
   handleEvents(world, events, audio);
   updateParticles(world.particles);
+
+  // A combo drops when its window runs out without another hit landing.
+  // The window does not tick during hitstop (stepWorld returns early
+  // there), which is correct — the attacker cannot act during hitstop.
+  for (let i = 0; i < 2; i += 1) {
+    if (world.comboTimer[i] > 0) {
+      world.comboTimer[i] -= 1;
+      if (world.comboTimer[i] === 0) world.combo[i] = 0;
+    }
+  }
 
   // Timer and round end.
   world.timer -= 1;
