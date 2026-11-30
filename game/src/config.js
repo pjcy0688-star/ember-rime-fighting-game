@@ -37,6 +37,10 @@ export const CONFIG = {
   SHAKE_KO: 7,
   KO_SLOWMO_FRAMES: 36,
   ROUND_END_HOLD_FRAMES: 150,
+  // Combo: how long (frames) a combo stays alive without another hit
+  // landing. 90 frames = 1.5 s — long enough to walk in after a jab and
+  // land the next hit, short enough that a dropped combo actually drops.
+  COMBO_WINDOW_FRAMES: 90,
 
   // Input buffer (frames a pressed move stays valid)
   INPUT_BUFFER_FRAMES: 6,
