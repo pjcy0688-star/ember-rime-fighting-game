@@ -14,6 +14,16 @@ export function startAttack(f, moveId) {
   f.attackFrame = 0;
   f.attackHasHit = false;
   f.vx = 0;
+  // Counter (v29): an attack started inside the window after your own
+  // blockstun ends is a counter — it deals +50% damage. The window is
+  // spent the moment the attack starts, hit or whiff.
+  if (f.counterWindow > 0) {
+    f.counterAttack = true;
+    f.counterWindow = 0;
+  }
+  // Attacking breaks your own turtle count: only consecutive blocks
+  // without fighting back build toward a guard break.
+  f.blockChain = 0;
 }
 
 function landFighter(f, events) {
@@ -47,6 +57,10 @@ function applyPhysics(f, events) {
 export function updateFighter(f, foe, input, player, events) {
   if (f.flash > 0) f.flash -= 1;
   if (f.blockFlash > 0) f.blockFlash -= 1;
+  // The counter window ticks down in real fight frames (not during
+  // hitstop — stepWorld returns before this runs then, which is correct:
+  // nobody can act during hitstop, so the window must not burn there).
+  if (f.counterWindow > 0) f.counterWindow -= 1;
 
   switch (f.state) {
     case 'idle':
@@ -123,6 +137,7 @@ export function updateFighter(f, foe, input, player, events) {
       if (!f.onGround) applyPhysics(f, events);
       if (f.attackFrame >= move.startup + move.active + move.recovery) {
         f.attack = null;
+        f.counterAttack = false;
         f.state = f.onGround ? 'idle' : 'jump';
         f.stateFrame = 0;
       }
@@ -132,8 +147,13 @@ export function updateFighter(f, foe, input, player, events) {
     case 'blockstun': {
       f.stateFrame += 1;
       if (f.stateFrame >= f.stunFrames) {
+        // Recovering from blockstun opens the counter window: 10 frames
+        // to strike back for +50% damage. Recovering from a real hit
+        // opens nothing — you were beaten, not blocking.
+        const wasBlock = f.state === 'blockstun';
         f.state = 'idle';
         f.stateFrame = 0;
+        if (wasBlock) f.counterWindow = 10;
       }
       break;
     }
@@ -221,20 +241,30 @@ function resolveHit(attacker, defender, move, events, fromProjectile) {
     events.push({ type: 'block', x: point.x, y: point.y, attacker, defender, move });
     return;
   }
-  defender.hp = Math.max(0, defender.hp - move.damage);
+  // Counter (v29): a counter attack deals +50% damage, rounded. The
+  // flag is spent on the hit — one counter, one powered-up blow.
+  const isCounter = !!attacker.counterAttack;
+  const damage = isCounter ? Math.round(move.damage * 1.5) : move.damage;
+  attacker.counterAttack = false;
+  defender.hp = Math.max(0, defender.hp - damage);
   defender.flash = 6;
+  // Taking a real hit ends the defender's turtle count and any counter
+  // window of their own — the guard-break chain only counts blocks.
+  defender.blockChain = 0;
+  defender.counterWindow = 0;
   attacker.meter = Math.min(CONFIG.METER_MAX, attacker.meter + CONFIG.METER_ON_HIT_DEALT);
   defender.meter = Math.min(CONFIG.METER_MAX, defender.meter + CONFIG.METER_ON_HIT_TAKEN);
   events.push({
     type: 'hit',
     x: point.x,
     y: point.y,
-    damage: move.damage,
+    damage,
     attacker,
     defender,
     move,
     launch: !!move.launch,
     knockdown: !!move.knockdown,
+    counter: isCounter,
   });
   if (move.launch) {
     defender.state = 'launched';
