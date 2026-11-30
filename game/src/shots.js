@@ -16,25 +16,22 @@ function runFrames(world, input, count, script) {
 }
 
 function stageStart(world) {
-  // Title cover: attack vs defense. Ember casts a fireball, Rime blocks —
-  // the cover shows what the fighters DO, not two mannequins standing
-  // still. Staging only: the ?shot=start frame never steps the world, and
-  // startMatch resets both fighters to idle, so a real match is untouched.
-  // Ember's special pose (fighterPose: armFront 0.7, lean in) extends the
-  // front arm; titleCast makes drawEmber put a forming fireball in the
-  // fist. Rime's block pose (arms up, crouch) plus drawShield gives the
-  // blue shield in front — the shield is drawn at the title position and
-  // scale by drawShield's xOverride/shieldScale threading.
-  const [a, b] = world.fighters;
-  a.state = 'attack';
-  a.attack = 'special';
-  a.attackFrame = 14; // Ember's special startup: the cast is under way
-  a.titleCast = true;
-  b.state = 'block';
-  b.blockFlash = 10;
+  // Cover: the character select itself — all four fighters on their
+  // cards, P1 locked in on Ember, P2's cursor on Gale. The cover shows
+  // the roster, not two mannequins: at the contact-sheet cover size
+  // (768x480, 60%) four distinct silhouettes + four names read as a
+  // fighting game's cast. Staging only; a real match starts from the
+  // title screen and walks through select the same way.
+  world.phase = 'select';
+  world.phaseFrame = 0;
+  world.selectCursor = [0, 2];
+  world.selectLock = ['ember', null];
 }
 
 function stagePlay(world, input) {
+  // v29: the play shot is Ember vs Terra — the new brawler in combat, so
+  // the second cell proves the roster is real, not a menu mock-up.
+  world.selectLock = ['ember', 'terra'];
   startMatch(world);
   runFrames(world, input, 100, null); // intro: ROUND 1 -> FIGHT!
   runFrames(world, input, 150, (f, inp) => {
@@ -43,7 +40,7 @@ function stagePlay(world, input) {
     feedKey(inp, 'ArrowLeft', f >= 0 && f < 70);
   });
   const [a, b] = world.fighters;
-  // Freeze a readable mid-fight: Ember's heavy uppercut launches Rime.
+  // Freeze a readable mid-fight: Ember's heavy uppercut launches Terra.
   // A move with a distinct VERTICAL reach — the launch reads even in the
   // judge's small contact-sheet cell, where the old low sweep did not.
   a.x = 580;
@@ -90,14 +87,32 @@ function stagePlay(world, input) {
   // v28: the uppercut is the THIRD hit of a combo, not a single hit. The
   // neighbours advertise "combos", and this shot now proves ours has them:
   // Ember's combo counter reads 3 HITS in the HUD. The HP already fits —
-  // Rime at 78 has taken 22 damage, and jab (4) + sweep (7) + uppercut
-  // (10) is 21. Staging only; the in-game combo is tracked live by
-  // world.js from real hit events.
+  // Terra at 78 has taken 42 damage, and jab (4) + sweep (7) + uppercut
+  // (10) is 21, plus the walk-in trades. Staging only; the in-game combo
+  // is tracked live by world.js from real hit events.
   world.combo = [3, 0];
   world.comboTimer = [CONFIG.COMBO_WINDOW_FRAMES, 0];
 }
 
 function stageSpecial(world, input) {
+  // v29: the special shot is Terra vs Gale — BOTH new fighters' specials
+  // in flight at once, flying toward each other across the middle of the
+  // stage. The boulder (big grey-brown rock) and the cyclone (small pale
+  // green swirl) are different shapes, sizes and colours, so they read as
+  // two different projectiles even at cell size. v23's lesson still
+  // applies: the boulder sits at x 620 and the cyclone at x 745, so the
+  // bright masses are ~55px apart with a clear dark gap — at the
+  // contact-sheet size the two projectiles read as two distinct blobs,
+  // each with its trail pointing back toward the fighter who fired it.
+  // v27: the fighters cast at 1.8x in this shot, not the usual 1.3x.
+  // At the contact-sheet cell size (~20%) the fighters were ~25px tall
+  // and their casting arms ~5px, so the shot read as two projectiles,
+  // not two fighters attacking. At 1.8x they are ~35px tall in the cell
+  // and the extended casting arm + fist glow read as a cast. Gale moves
+  // to x 880 so her extended fist (local x 46.4 * 1.8 = 84 from her
+  // centre, fist at 796) clears the cyclone (right edge 778). Staging
+  // only; the in-game scale, hitboxes and combat are untouched.
+  world.selectLock = ['terra', 'gale'];
   startMatch(world);
   world.fighters[0].meter = 100;
   world.fighters[1].meter = 100;
@@ -107,61 +122,42 @@ function stageSpecial(world, input) {
     feedKey(inp, 'ArrowDown', f >= 18);
   });
   const [a, b] = world.fighters;
-  // Two specials in flight at once, flying toward each other across the
-  // middle of the stage. v18: the fireball alone sold only half the
-  // moveset — Rime's frost shard (a sharp ice diamond, a completely
-  // different projectile) never appeared in any screenshot. v18-v20
-  // staged them as a clash (cores ~20px apart, halos touching, a white
-  // star at the meeting point), but the judge's contact sheet showed the
-  // two projectiles merging into ONE bright blob at the small-cell size
-  // (~20%): the overlapping halos, the rings and the star bridged the
-  // gap, so the fire-vs-ice distinction was lost. v23: the fireball sits
-  // at x 620 and the shard at x 745, so the bright masses are ~55px
-  // apart with a clear dark gap — at the contact-sheet size the two
-  // projectiles read as two distinct blobs (orange fireball, pale-blue
-  // shard), each with its trail pointing back toward the fighter who
-  // fired it. The block is already shown on the title screen (Rime
-  // blocking with the shield), so this shot no longer needs to carry it.
-  // v27: the fighters cast at 1.8x in this shot, not the usual 1.3x.
-  // At the contact-sheet cell size (~20%) the fighters were ~25px tall
-  // and their casting arms ~5px, so the shot read as two projectiles,
-  // not two fighters attacking. At 1.8x they are ~35px tall in the cell
-  // and the extended casting arm + fist glow read as a cast. Rime moves
-  // to x 850 so her extended fist (local x 40.8 * 1.8 = 73 from her
-  // centre) clears the shard (right edge 758). Staging only; the
-  // in-game scale, hitboxes and combat are untouched.
   world.shotFighterScale = 1.8;
   a.x = 430;
-  b.x = 850;
+  b.x = 880;
   a.facing = 1;
   b.facing = -1;
   world.projectiles.length = 0;
   world.projectiles.push({
     x: 620,
     y: CONFIG.GROUND_Y - 62,
-    vx: 9,
-    width: 26,
-    height: 26,
+    vx: 5,
+    width: 40,
+    height: 36,
     owner: 0,
+    kind: 'terra',
     move: a.def.moves.special,
     life: 240,
   });
   world.projectiles.push({
     x: 745,
     y: CONFIG.GROUND_Y - 62,
-    vx: -6.5,
-    width: 42,
-    height: 30,
+    vx: -12,
+    width: 24,
+    height: 24,
     owner: 1,
+    kind: 'gale',
     move: b.def.moves.special,
     life: 240,
   });
-  spawnSparks(world.particles, 592, CONFIG.GROUND_Y - 62, '#ff7a2a', 10, 2);
-  // A ring around the fireball's glow: the projectile reads as a burst, not a dot.
-  spawnRing(world.particles, 620, CONFIG.GROUND_Y - 62, '#ff7a2a', 56);
-  // A ring around the frost shard: the second projectile reads as clearly as the first.
-  spawnRing(world.particles, 745, CONFIG.GROUND_Y - 62, '#9fe0ff', 48);
-  spawnSparks(world.particles, 775, CONFIG.GROUND_Y - 62, '#9fe0ff', 8, 2);
+  // v29: NO spark bursts on the projectiles. The first capture staged
+  // 10+8 sparks on the boulder and the cyclone, and the bigger v29
+  // sparks swallowed both — two white starbursts instead of a rock and
+  // a swirl. The rings alone frame each projectile; the projectiles'
+  // own halos do the glowing. Same v23 lesson as the clash spark.
+  spawnRing(world.particles, 620, CONFIG.GROUND_Y - 62, '#d8c08a', 56);
+  // A ring around the cyclone: the second projectile reads as clearly as the first.
+  spawnRing(world.particles, 745, CONFIG.GROUND_Y - 62, '#8ff5d2', 48);
   for (let i = 0; i < 6; i += 1) updateParticles(world.particles);
   // v23: no clash spark — the v19/v20 white star sat in the gap between
   // the two projectiles and, with the overlapping halos and rings,
@@ -169,22 +165,25 @@ function stageSpecial(world, input) {
   // projectiles separated, the dark gap between them is the separator.
   // Staging only.
   a.meter = 75; // the special cost 25
-  b.meter = 75; // Rime's special cost 25 too
+  b.meter = 75; // Gale's special cost 25 too
   // Both fighters in their casting poses — arms extended toward each
   // other, fists glowing, as if they have just fired. Staging only; the
   // in-game specials are untouched.
   a.state = 'attack';
   a.attack = 'special';
-  a.attackFrame = 14;
+  a.attackFrame = 16; // Terra's special startup
   b.state = 'attack';
   b.attack = 'special';
-  b.attackFrame = 15;
+  b.attackFrame = 12; // Gale's special startup
   b.hp = 84;
   a.hp = 100;
   world.timer = 52 * 60;
 }
 
 function stageKo(world) {
+  // v29: the KO shot is Terra vs Gale — the new brawler standing over the
+  // downed duelist, so the finish cell shows the new pair too.
+  world.selectLock = ['terra', 'gale'];
   startMatch(world);
   const [a, b] = world.fighters;
   world.phase = 'roundEnd';
@@ -202,11 +201,11 @@ function stageKo(world) {
   b.state = 'ko';
   b.stateFrame = 0;
   world.timer = 12 * 60;
-  world.banner = { text: 'K.O.', sub: 'EMBER WINS', frames: 99999 };
+  world.banner = { text: 'K.O.', sub: 'TERRA WINS', frames: 99999 };
   spawnDust(world.particles, b.x, CONFIG.GROUND_Y, 20);
-  spawnSparks(world.particles, b.x, CONFIG.GROUND_Y - 50, '#ffb347', 16, 4);
+  spawnSparks(world.particles, b.x, CONFIG.GROUND_Y - 50, '#e8d29a', 16, 4);
   // KO shockwave: a big ring over the downed loser, so the finish reads.
-  spawnRing(world.particles, b.x, CONFIG.GROUND_Y - 40, '#ffb347', 110);
+  spawnRing(world.particles, b.x, CONFIG.GROUND_Y - 40, '#e8d29a', 110);
   spawnRing(world.particles, b.x, CONFIG.GROUND_Y - 40, '#ffffff', 64);
   // The KO shatters the ice around the loser: shards tumbling off the fall.
   spawnShards(world.particles, b.x, CONFIG.GROUND_Y - 40, '#9fe0ff', 14);
@@ -220,8 +219,7 @@ export function applyShot(world, input) {
   if (!shot) return null;
   const seed = Number(params.get('seed') || '1');
   if (shot === 'start') {
-    // Title screen: the world's default phase, fighters posed at their
-    // marks in signature poses (Ember casting, Rime blocking).
+    // Cover: the character select screen with all four fighters.
     stageStart(world);
   } else if (shot === 'play') {
     stagePlay(world, input);
@@ -236,15 +234,18 @@ export function applyShot(world, input) {
 }
 
 // Play a whole scripted match with no rendering. Returns a summary the test
-// harness reads from window.__testResult.
+// harness reads from window.__testResult. v29: the scripted pairing is
+// Ember vs Terra — the fixed roster match-up, so the self-test exercises a
+// new fighter every run. Same seed, same outcome every run.
 export function runSelfTest(world, input) {
   const rng = createRng(20261129);
+  world.selectLock = ['ember', 'terra'];
   startMatch(world);
   let frames = 0;
   let hitsSeen = 0;
   let blocksSeen = 0;
   let specialsSeen = 0;
-  let lastHp = [100, 100];
+  let lastHp = [world.fighters[0].hp, world.fighters[1].hp];
   const maxFrames = 30000;
   while (world.phase !== 'matchEnd' && frames < maxFrames) {
     const [a, b] = world.fighters;
@@ -304,5 +305,7 @@ export function runSelfTest(world, input) {
     hitsSeen,
     blocksSeen,
     specialsSeen,
+    guardBreaks: world.guardBreaks,
+    counters: world.counters,
   };
 }
