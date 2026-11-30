@@ -124,12 +124,14 @@ function drawMist(ctx, t) {
 }
 
 function drawAurora(ctx, t) {
-  // Two faint aurora ribbons across the upper sky: slow sine waves, low
-  // alpha, high up — colour and movement in the sky, never near the HUD.
-  for (let band = 0; band < 2; band += 1) {
-    const baseY = 90 + band * 70;
+  // Three aurora ribbons across the upper sky now (v29: two read as a
+  // smudge at cell size; three bands in two greens and a violet give the
+  // sky a clear structure): slow sine waves, low alpha, high up — colour
+  // and movement in the sky, never near the HUD.
+  for (let band = 0; band < 3; band += 1) {
+    const baseY = 70 + band * 62;
     const amp = 26 + band * 10;
-    const color = band === 0 ? COLORS.auroraA : COLORS.auroraB;
+    const color = band === 2 ? COLORS.auroraB : band === 0 ? COLORS.auroraA : COLORS.auroraB;
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(0, baseY);
@@ -151,6 +153,13 @@ function drawAurora(ctx, t) {
     ctx.closePath();
     ctx.fill();
   }
+  // Aurora glow: a soft green wash low in the sky, so the ribbons feel
+  // like light in the air rather than flat paint.
+  const glow = ctx.createRadialGradient(640, 150, 20, 640, 150, 420);
+  glow.addColorStop(0, 'rgba(110,231,183,0.07)');
+  glow.addColorStop(1, 'rgba(110,231,183,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, WIDTH, 320);
 }
 
 function drawMountains(ctx) {
@@ -184,6 +193,19 @@ function drawMountains(ctx) {
     ctx.moveTo(cx - 26, cy + 26);
     ctx.lineTo(cx, cy);
     ctx.lineTo(cx + 26, cy + 26);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Snow caps on the far ridge too (v29): the far peaks were bare dark
+  // triangles; capped, the two ridges read as two separate ranges.
+  const farCaps = [320, 830];
+  for (const cx of farCaps) {
+    const i = peaks.indexOf(cx);
+    const cy = heights[i];
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, cy + 22);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + 22, cy + 22);
     ctx.closePath();
     ctx.fill();
   }
@@ -289,6 +311,35 @@ function drawCampfire(ctx, x, y, t) {
   ctx.globalAlpha = 1;
 }
 
+function drawForegroundCrystals(ctx, t) {
+  // Two clusters of pale ice shards in the bottom corners. Each shard is
+  // a tall thin triangle with a bright edge and a faint body, so the
+  // cluster reads as ice in front of the pond. A slow shimmer (a pure
+  // function of t) keeps them alive without ever flashing.
+  const shimmer = 0.55 + 0.2 * Math.sin(t * 0.05);
+  const shard = (x, y, w, h, flip) => {
+    ctx.fillStyle = `rgba(190,225,245,${0.5 * shimmer})`;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (flip ? -w : w), y + h * 0.25);
+    ctx.lineTo(x + (flip ? -w * 0.4 : w * 0.4), y + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255,255,255,${0.8 * shimmer})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (flip ? -w * 0.4 : w * 0.4), y + h);
+    ctx.stroke();
+  };
+  shard(30, 648, 26, 72, false);
+  shard(78, 664, 20, 56, false);
+  shard(118, 656, 16, 44, true);
+  shard(1250, 648, 26, 72, true);
+  shard(1202, 664, 20, 56, true);
+  shard(1162, 656, 16, 44, false);
+}
+
 export function drawStage(ctx, t) {
   // Dusk sky.
   const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
@@ -340,7 +391,19 @@ export function drawStage(ctx, t) {
   for (const rx of [140, 260, 700, 900, 1130]) {
     ctx.fillRect(rx - 14, GROUND_Y + 4, 28, HEIGHT - GROUND_Y - 8);
   }
+  // Moonlight on the pond: a wide pale sheen under the moon, so the ice
+  // catches the sky's light instead of sitting dull.
+  const sheen = ctx.createLinearGradient(0, GROUND_Y, 0, HEIGHT);
+  sheen.addColorStop(0, 'rgba(255,237,184,0.20)');
+  sheen.addColorStop(1, 'rgba(255,237,184,0)');
+  ctx.fillStyle = sheen;
+  ctx.beginPath();
+  ctx.ellipse(1140, GROUND_Y + 34, 150, 40, 0, 0, Math.PI * 2);
+  ctx.fill();
   // Cracks, now branching: a main line plus a short side branch each.
+  // v29: six cracks instead of four, and each carries a thin white
+  // highlight just below the dark line — the crack reads as a lit edge
+  // in the ice, not a scratch on top of it.
   ctx.strokeStyle = COLORS.iceCrack;
   ctx.lineWidth = 2;
   ctx.globalAlpha = 0.7;
@@ -349,6 +412,8 @@ export function drawStage(ctx, t) {
     [700, 700, 820, 655, 960, 695],
     [480, 680, 560, 645, 640, 680],
     [1020, 640, 1120, 680, 1210, 650],
+    [60, 690, 180, 660, 300, 700],
+    [860, 690, 980, 660, 1080, 700],
   ];
   for (const c of cracks) {
     ctx.beginPath();
@@ -360,6 +425,15 @@ export function drawStage(ctx, t) {
     ctx.beginPath();
     ctx.moveTo(c[2], c[3]);
     ctx.lineTo(c[2] + 34, c[3] - 26);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 1;
+  for (const c of cracks) {
+    ctx.beginPath();
+    ctx.moveTo(c[0], c[1] + 3);
+    ctx.lineTo(c[2], c[3] + 3);
+    ctx.lineTo(c[4], c[5] + 3);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
@@ -401,8 +475,15 @@ export function drawStage(ctx, t) {
   ctx.fillStyle = '#e8f4fa';
   ctx.fillRect(0, GROUND_Y, WIDTH, 3);
   drawCampfire(ctx, WIDTH / 2, GROUND_Y + 4, t);
-  // Back snowfall: faint flakes behind the fighters.
-  drawSnowfall(ctx, t, 34, 1.6, 0.35, 0.9);
+  // Back snowfall: faint flakes behind the fighters. v29: denser (48),
+  // so the air reads as falling snow, not a few stray dots.
+  drawSnowfall(ctx, t, 48, 1.6, 0.35, 0.9);
+  // Foreground ice crystals (v29): translucent shards rising from the
+  // bottom corners, framing the pond from the front. They live only in
+  // the corners (x < 150 and x > 1130, below y 640), so they never cover
+  // the fighters, the HUD or the mouse buttons — depth at the edges,
+  // clear stage in the middle.
+  drawForegroundCrystals(ctx, t);
   // Foreground snowdrifts along the bottom edge: soft mounds that frame
   // the pond from the front, so the ice band has a near layer too.
   ctx.fillStyle = 'rgba(232,244,250,0.9)';
