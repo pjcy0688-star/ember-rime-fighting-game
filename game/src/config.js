@@ -65,8 +65,12 @@ export const CONFIG = {
     // fighters need dark rims and a coloured halo to separate from the stage.
     emberOutline: '#7a1e00',
     rimeOutline: '#0b2a3a',
+    terraOutline: '#3a2f1e',
+    galeOutline: '#0b3a2e',
     emberGlow: 'rgba(255,122,42,0.45)',
     rimeGlow: 'rgba(127,212,255,0.42)',
+    terraGlow: 'rgba(216,192,138,0.40)',
+    galeGlow: 'rgba(143,245,210,0.40)',
     groundShadow: 'rgba(6,10,14,0.38)',
     sparkEmber: '#ffb347',
     sparkRime: '#9fe0ff',
@@ -92,6 +96,11 @@ export const CONFIG = {
     emberDeep: '#e8380c',
     rimePale: '#c8ecff',
     rimeDeep: '#4d9fd8',
+    terraHot: '#c9b586',
+    terraDeep: '#6b5a3a',
+    terraMoss: '#7a9a4d',
+    galePale: '#d2fff0',
+    galeDeep: '#37b98a',
     rimWarm: 'rgba(255,217,160,0.75)',
     rimCold: 'rgba(255,255,255,0.85)',
     // v7: the moon was a flat yellow disc and the sky's middle band empty.
@@ -103,5 +112,7 @@ export const CONFIG = {
     // pin the fighters to the pond and give the flat ice band depth.
     reflectEmber: 'rgba(255,110,42,0.20)',
     reflectRime: 'rgba(127,212,255,0.18)',
+    reflectTerra: 'rgba(160,140,100,0.20)',
+    reflectGale: 'rgba(120,230,190,0.18)',
   },
 };
