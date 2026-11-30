@@ -92,6 +92,32 @@ function fighterPose(f) {
     p.armRaise = 48;
     p.lean = -0.05 * f.facing;
   }
+  // v29: the four bodies move differently. Terra is a boulder: wide low
+  // guard, a heavy stomp of a walk, and hits barely rock him. Gale is a
+  // reed: upright and light, and a hit bends her double.
+  if (f.def.id === 'terra') {
+    if (f.state === 'idle') {
+      p.armFront = 0.3;
+      p.armBack = 0.3;
+      p.crouch = 0.3;
+      p.legFront = 0.5;
+      p.lean = 0.06 * f.facing;
+    } else if (f.state === 'walk') {
+      p.crouch = 0.25;
+      p.legFront = Math.sin(f.stateFrame * 0.22) * 0.35;
+    } else if (f.state === 'hit') {
+      p.lean = -0.15 * f.facing;
+    }
+  } else if (f.def.id === 'gale') {
+    if (f.state === 'idle') {
+      p.armFront = 0.5;
+      p.armBack = 0.4;
+      p.crouch = 0.05;
+      p.lean = 0.05 * f.facing;
+    } else if (f.state === 'hit') {
+      p.lean = -0.4 * f.facing;
+    }
+  }
   return p;
 }
 
@@ -844,14 +870,541 @@ function drawRime(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
 }
 
 
+function drawTerra(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
+  // v29 — three distinct masses, the opposite body plan from Gale's reed.
+  //   HEAD: a wide square rock head (34 wide, 26 tall) with a heavy brow
+  //     ridge and a moss tuft — the face is small and low under the brow.
+  //     TORSO: a very wide trapezoid (60 across the shoulders), short and
+  //     slab-like, with moss and cracks. LEGS: short thick pillars with
+  //     big flat feet. ~3 heads tall, wide and low: a boulder that walks.
+  // Arms are thick and BENT, fists the size of the head, held low with a
+  // real gap from the torso.
+  const bob = f.state === 'idle' ? Math.sin(t * 0.06) * 1.5 : 0;
+  const pose = fighterPose(f);
+  const cx = xOverride === null ? f.x : xOverride;
+  ctx.save();
+  ctx.translate(cx, f.y);
+  ctx.rotate(pose.lean);
+  ctx.scale(scale, scale);
+  if (f.state === 'down' || f.state === 'ko') {
+    // Lying flat, but still Terra: a wide dark slab with a square head at
+    // the back end, X eyes, and short pillar legs at the front. Filled in
+    // the dark shade with a bold outline so the fallen boulder reads
+    // against the pale ice at contact-sheet size.
+    ctx.scale(1.35, 1.35);
+    ctx.fillStyle = f.def.dark;
+    ctx.beginPath();
+    ctx.ellipse(2, -11, 30, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = COLORS.terraOutline;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.fillStyle = f.def.dark;
+    roundRect(ctx, -58 * f.facing - 12, -24, 24, 20, 5);
+    ctx.fill();
+    ctx.stroke();
+    // Moss tuft on the downed head.
+    ctx.fillStyle = COLORS.terraMoss;
+    ctx.beginPath();
+    ctx.moveTo(-58 * f.facing - 8, -24);
+    ctx.lineTo(-58 * f.facing - 2, -32);
+    ctx.lineTo(-58 * f.facing + 4, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    for (const ex of [-54, -44]) {
+      ctx.beginPath();
+      ctx.moveTo(ex * f.facing - 3, -17);
+      ctx.lineTo(ex * f.facing + 3, -11);
+      ctx.moveTo(ex * f.facing + 3, -17);
+      ctx.lineTo(ex * f.facing - 3, -11);
+      ctx.stroke();
+    }
+    // Short pillar legs at the front end, big flat feet.
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = f.def.dark;
+    ctx.lineWidth = 13;
+    ctx.beginPath();
+    ctx.moveTo(26 * f.facing, -11);
+    ctx.lineTo(48 * f.facing, -6);
+    ctx.moveTo(26 * f.facing, -13);
+    ctx.lineTo(48 * f.facing, -16);
+    ctx.stroke();
+    ctx.fillStyle = f.def.dark;
+    ctx.beginPath();
+    ctx.ellipse(50 * f.facing, -6, 9, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(50 * f.facing, -16, 9, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 3; i += 1) {
+      const sx = -18 + i * 18;
+      const sy = -38 + Math.sin(t * 0.15 + i * 2.1) * 3;
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx - 7, sy);
+      ctx.lineTo(sx + 7, sy);
+      ctx.moveTo(sx, sy - 7);
+      ctx.lineTo(sx, sy + 7);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    return;
+  }
+  // Stone-dust aura: Terra must read as rock against the dark sky.
+  const aura = ctx.createRadialGradient(0, -44, 6, 0, -44, 88);
+  aura.addColorStop(0, COLORS.terraGlow);
+  aura.addColorStop(1, 'rgba(216,192,138,0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, -44, 88, 0, Math.PI * 2);
+  ctx.fill();
+  const drop = pose.crouch * 5;
+  const headY = -80 + bob - drop;
+  const torsoTop = headY + 24;
+  const torsoBot = -28 - drop;
+  const shoulderY = -52 - drop;
+  // Legs: short thick pillars with big flat feet.
+  const legSwing = pose.legFront * 18;
+  const leg = (x0, y0, x1, y1) => {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = f.def.dark;
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.strokeStyle = f.def.body;
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.fillStyle = f.def.dark;
+    ctx.beginPath();
+    ctx.ellipse(x1 + 3 * f.facing, y1 + 1, 10, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  leg(-14, torsoBot, -17 - legSwing * 0.3, 0);
+  leg(14, torsoBot, 17 + legSwing, -2);
+  // Torso: a very wide trapezoid, shaded pale-top to deep base.
+  const bodyGrad = ctx.createLinearGradient(0, torsoTop, 0, torsoBot);
+  bodyGrad.addColorStop(0, COLORS.terraHot);
+  bodyGrad.addColorStop(0.55, f.def.body);
+  bodyGrad.addColorStop(1, COLORS.terraDeep);
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(-30, torsoTop);
+  ctx.lineTo(30, torsoTop);
+  ctx.lineTo(24, torsoBot);
+  ctx.lineTo(-24, torsoBot);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = COLORS.terraOutline;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // Cracks across the slab: dark jagged strokes, so the torso reads as
+  // stone, not a flat board.
+  ctx.strokeStyle = 'rgba(58,47,30,0.7)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-18, torsoTop + 8);
+  ctx.lineTo(-8, torsoTop + 18);
+  ctx.lineTo(-14, torsoTop + 28);
+  ctx.moveTo(14, torsoTop + 6);
+  ctx.lineTo(8, torsoTop + 16);
+  ctx.lineTo(16, torsoTop + 26);
+  ctx.stroke();
+  // Moss patch on the facing shoulder: Terra's one soft, green mark.
+  ctx.fillStyle = COLORS.terraMoss;
+  ctx.beginPath();
+  ctx.ellipse(20 * f.facing, torsoTop + 6, 10, 5, 0.4 * f.facing, 0, Math.PI * 2);
+  ctx.fill();
+  // Neck band.
+  ctx.fillStyle = f.def.dark;
+  ctx.beginPath();
+  roundRect(ctx, -12, headY + 12, 24, 11, 4);
+  ctx.fill();
+  // Head: a wide square rock head, shaded like the torso.
+  const headGrad = ctx.createLinearGradient(0, headY - 14, 0, headY + 14);
+  headGrad.addColorStop(0, COLORS.terraHot);
+  headGrad.addColorStop(0.55, f.def.body);
+  headGrad.addColorStop(1, COLORS.terraDeep);
+  ctx.fillStyle = headGrad;
+  ctx.beginPath();
+  roundRect(ctx, -17, headY - 13, 34, 27, 6);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.terraOutline;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // Moss tuft on top of the head.
+  ctx.fillStyle = COLORS.terraMoss;
+  ctx.beginPath();
+  ctx.moveTo(-10, headY - 12);
+  ctx.lineTo(-4, headY - 22);
+  ctx.lineTo(2, headY - 12);
+  ctx.lineTo(8, headY - 20);
+  ctx.lineTo(12, headY - 12);
+  ctx.closePath();
+  ctx.fill();
+  // Heavy brow ridge: a dark bar shading the eyes — the face is small
+  // and low, under the brow, on the head only.
+  ctx.fillStyle = f.def.dark;
+  ctx.beginPath();
+  roundRect(ctx, -14, headY - 4, 28, 6, 3);
+  ctx.fill();
+  const eyeX = 8 * f.facing;
+  const hurt = f.state === 'hit' || f.state === 'launched';
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(eyeX - 7, headY + 4, 4.5, 0, Math.PI * 2);
+  ctx.arc(eyeX + 7, headY + 4, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1c1c1c';
+  ctx.beginPath();
+  ctx.arc(eyeX - 6, headY + 4, 2.2, 0, Math.PI * 2);
+  ctx.arc(eyeX + 8, headY + 4, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  if (hurt) {
+    ctx.fillStyle = '#2a1f10';
+    ctx.beginPath();
+    ctx.ellipse(eyeX, headY + 11, 4.5, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = '#2a1f10';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(eyeX - 8, headY + 11);
+    ctx.lineTo(eyeX + 8, headY + 11);
+    ctx.stroke();
+  }
+  // Arms: thick and BENT, fists the size of the head, held low and clear
+  // of the torso with a real gap.
+  const reach = pose.armFront * 40;
+  const up = (pose.armUp ? -34 : 0) - (pose.armRaise || 0);
+  const armBent = (sx, sy, ex, ey, fx, fy, fistR) => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = f.def.dark;
+    ctx.lineWidth = 15;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(fx, fy);
+    ctx.stroke();
+    ctx.strokeStyle = f.def.body;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(fx, fy);
+    ctx.stroke();
+    ctx.fillStyle = f.def.dark;
+    ctx.beginPath();
+    ctx.arc(fx, fy, fistR, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const fx = 12 + reach;
+  const fy = shoulderY + up - pose.armFront * 4;
+  const ex = (20 + fx) / 2 + 8;
+  const ey = (shoulderY + fy) / 2 + 10;
+  armBent(20 * f.facing, shoulderY, ex * f.facing, ey, fx * f.facing, fy, 11);
+  const bfx = 12 + pose.armBack * 20;
+  const bfy = shoulderY + 8;
+  const bex = (20 + bfx) / 2 + 8;
+  const bey = (shoulderY + 2 + bfy) / 2 + 10;
+  armBent(-20 * f.facing, shoulderY + 2, -bex * f.facing, bey, -bfx * f.facing, bfy, 10);
+  if (f.state === 'attack' && pose.armFront > 0.3) {
+    ctx.fillStyle = f.def.flame;
+    ctx.beginPath();
+    ctx.arc(fx * f.facing, fy, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  if (f.flash > 0) drawFlash(ctx, f, 44, 110);
+  if (f.state === 'block' || f.state === 'blockstun') drawShield(ctx, f, xOverride, scale / FIGHTER_SCALE);
+}
+
+function drawGale(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) {
+  // v29 — three distinct masses, the opposite body plan from Terra's slab.
+  //   HEAD: a small narrow oval (22 wide) with long hair streaming back
+  //     in the wind. TORSO: a narrow, long trapezoid (26 across), high
+  //     and light. LEGS: very long and thin with small pointed feet.
+  //     ~4 heads tall, tall and thin: a reed that duels. Arms are long
+  //     and thin, BENT, held high with a real gap from the torso.
+  const bob = f.state === 'idle' ? Math.sin(t * 0.1 + 1) * 2.5 : 0;
+  const pose = fighterPose(f);
+  const cx = xOverride === null ? f.x : xOverride;
+  ctx.save();
+  ctx.translate(cx, f.y);
+  ctx.rotate(pose.lean);
+  ctx.scale(scale, scale);
+  if (f.state === 'down' || f.state === 'ko') {
+    // Lying flat, but still Gale: a long thin dark line of a body, small
+    // oval head at the back end, long thin legs at the front. Filled in
+    // the dark shade with a bold outline so the fallen reed reads against
+    // the pale ice at contact-sheet size.
+    ctx.scale(1.35, 1.35);
+    ctx.fillStyle = f.def.dark;
+    ctx.beginPath();
+    ctx.ellipse(2, -10, 34, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = COLORS.galeOutline;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.fillStyle = f.def.dark;
+    ctx.beginPath();
+    ctx.ellipse(-48 * f.facing, -10, 12, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Hair streaming back off the downed head.
+    ctx.strokeStyle = f.def.flame;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-56 * f.facing, -12);
+    ctx.quadraticCurveTo(-70 * f.facing, -18, -78 * f.facing, -10);
+    ctx.moveTo(-56 * f.facing, -8);
+    ctx.quadraticCurveTo(-68 * f.facing, -8, -76 * f.facing, -2);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    for (const ex of [-52, -43]) {
+      ctx.beginPath();
+      ctx.moveTo(ex * f.facing - 3, -13);
+      ctx.lineTo(ex * f.facing + 3, -7);
+      ctx.moveTo(ex * f.facing + 3, -13);
+      ctx.lineTo(ex * f.facing - 3, -7);
+      ctx.stroke();
+    }
+    // Long thin legs at the front end.
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = f.def.dark;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(30 * f.facing, -10);
+    ctx.lineTo(56 * f.facing, -5);
+    ctx.moveTo(30 * f.facing, -12);
+    ctx.lineTo(56 * f.facing, -15);
+    ctx.stroke();
+    ctx.fillStyle = f.def.flame;
+    ctx.beginPath();
+    ctx.moveTo(56 * f.facing, -10);
+    ctx.lineTo(64 * f.facing, -5);
+    ctx.lineTo(56 * f.facing, -1);
+    ctx.closePath();
+    ctx.moveTo(56 * f.facing, -18);
+    ctx.lineTo(64 * f.facing, -15);
+    ctx.lineTo(56 * f.facing, -11);
+    ctx.closePath();
+    ctx.fill();
+    for (let i = 0; i < 3; i += 1) {
+      const sx = -18 + i * 18;
+      const sy = -34 + Math.sin(t * 0.15 + i * 2.1) * 3;
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx - 7, sy);
+      ctx.lineTo(sx + 7, sy);
+      ctx.moveTo(sx, sy - 7);
+      ctx.lineTo(sx, sy + 7);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    return;
+  }
+  // Wind aura: Gale must read as moving air against the dark sky.
+  const aura = ctx.createRadialGradient(0, -64, 6, 0, -64, 92);
+  aura.addColorStop(0, COLORS.galeGlow);
+  aura.addColorStop(1, 'rgba(143,245,210,0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, -64, 92, 0, Math.PI * 2);
+  ctx.fill();
+  const drop = pose.crouch * 6;
+  const headY = -106 + bob - drop;
+  const torsoTop = headY + 22;
+  const torsoBot = -40 - drop * 0.8;
+  const shoulderY = -76 - drop;
+  // Legs: very long and thin, with small pointed feet.
+  const legSwing = pose.legFront * 34;
+  const leg = (x0, y0, x1, y1) => {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = COLORS.galeOutline;
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.strokeStyle = '#5cc8a4';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.fillStyle = f.def.flame;
+    ctx.beginPath();
+    ctx.moveTo(x1 - 4, y1 + 2);
+    ctx.lineTo(x1 + 6, y1 + 2);
+    ctx.lineTo(x1 + 2 * f.facing, y1 - 5);
+    ctx.closePath();
+    ctx.fill();
+  };
+  leg(-8, torsoBot, -11 - legSwing * 0.3, 0);
+  leg(8, torsoBot, 11 + legSwing, -2);
+  // Torso: a narrow, long trapezoid, shaded pale-top to deep base.
+  const bodyGrad = ctx.createLinearGradient(0, torsoTop, 0, torsoBot);
+  bodyGrad.addColorStop(0, COLORS.galePale);
+  bodyGrad.addColorStop(0.55, f.def.body);
+  bodyGrad.addColorStop(1, COLORS.galeDeep);
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(-13, torsoTop);
+  ctx.lineTo(13, torsoTop);
+  ctx.lineTo(10, torsoBot);
+  ctx.lineTo(-10, torsoBot);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = COLORS.galeOutline;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // Sash: a white diagonal band across the narrow torso — Gale's mark.
+  ctx.strokeStyle = 'rgba(234,255,246,0.85)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(-12, torsoTop + 16);
+  ctx.lineTo(11, torsoBot - 8);
+  ctx.stroke();
+  // Neck band.
+  ctx.fillStyle = COLORS.galeOutline;
+  ctx.beginPath();
+  roundRect(ctx, -8, headY + 12, 16, 10, 4);
+  ctx.fill();
+  // Hair streaming back: three pale ribbons flowing behind the head, the
+  // silhouette's signature — Gale is always moving, even standing still.
+  const flow = Math.sin(t * 0.22 + f.x * 0.3) * 4;
+  ctx.strokeStyle = f.def.flame;
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i += 1) {
+    const hy = headY - 6 + i * 6;
+    ctx.beginPath();
+    ctx.moveTo(-8 * f.facing, hy);
+    ctx.quadraticCurveTo(
+      -26 * f.facing, hy - 4 + flow * (i - 1),
+      -40 * f.facing - i * 4, hy + 6 + flow,
+    );
+    ctx.stroke();
+  }
+  // Head: a small narrow oval, shaded pale-to-deep.
+  const headGrad = ctx.createLinearGradient(0, headY - 15, 0, headY + 15);
+  headGrad.addColorStop(0, COLORS.galePale);
+  headGrad.addColorStop(0.55, f.def.body);
+  headGrad.addColorStop(1, COLORS.galeDeep);
+  ctx.fillStyle = headGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, headY, 11, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.galeOutline;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  // Face, on the head only: narrow determined slits and a small mouth.
+  const eyeX = 6 * f.facing;
+  const hurt = f.state === 'hit' || f.state === 'launched';
+  ctx.fillStyle = '#0b3a2e';
+  ctx.beginPath();
+  ctx.ellipse(eyeX - 5, headY - 2, 3.4, 1.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(eyeX + 5, headY - 2, 3.4, 1.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#0b3a2e';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(eyeX - 9, headY - 7);
+  ctx.lineTo(eyeX - 1, headY - 5);
+  ctx.moveTo(eyeX + 9, headY - 7);
+  ctx.lineTo(eyeX + 1, headY - 5);
+  ctx.stroke();
+  if (hurt) {
+    ctx.fillStyle = '#0b3a2e';
+    ctx.beginPath();
+    ctx.ellipse(eyeX, headY + 8, 4, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = '#0b3a2e';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(eyeX - 5, headY + 8);
+    ctx.lineTo(eyeX + 5, headY + 8);
+    ctx.stroke();
+  }
+  // Arms: long and thin, BENT, held high and clear of the torso.
+  const reach = pose.armFront * 52;
+  const up = (pose.armUp ? -40 : 0) - (pose.armRaise || 0);
+  const armBent = (sx, sy, ex, ey, fx, fy) => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = COLORS.galeOutline;
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(fx, fy);
+    ctx.stroke();
+    ctx.strokeStyle = f.def.body;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(fx, fy);
+    ctx.stroke();
+  };
+  const fx = 10 + reach;
+  const fy = shoulderY + up - pose.armFront * 4;
+  const ex = (18 + fx) / 2 + 8;
+  const ey = (shoulderY + fy) / 2 + 10;
+  armBent(18 * f.facing, shoulderY, ex * f.facing, ey, fx * f.facing, fy);
+  const bfx = 10 + pose.armBack * 22;
+  const bfy = shoulderY + 6;
+  const bex = (18 + bfx) / 2 + 8;
+  const bey = (shoulderY + 2 + bfy) / 2 + 10;
+  armBent(-18 * f.facing, shoulderY + 2, -bex * f.facing, bey, -bfx * f.facing, bfy);
+  // Small pointed hand on the front fist.
+  ctx.fillStyle = f.def.flame;
+  ctx.beginPath();
+  ctx.moveTo(fx * f.facing, fy - 9);
+  ctx.lineTo((fx + 8) * f.facing, fy);
+  ctx.lineTo(fx * f.facing, fy + 9);
+  ctx.closePath();
+  ctx.fill();
+  if (f.state === 'attack' && pose.armFront > 0.3) {
+    ctx.fillStyle = f.def.flame;
+    ctx.beginPath();
+    ctx.moveTo(fx * f.facing, fy - 12);
+    ctx.lineTo((fx + 11) * f.facing, fy);
+    ctx.lineTo(fx * f.facing, fy + 12);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  if (f.flash > 0) drawFlash(ctx, f, 32, 160);
+  if (f.state === 'block' || f.state === 'blockstun') drawShield(ctx, f, xOverride, scale / FIGHTER_SCALE);
+}
+
 function drawFlash(ctx, f, w, h) {
   // A hard hit flashes the struck fighter bright white — but the flash
   // must not swallow the fighter: v11 went to alpha 0.95 and x1.15, which
   // made the struck fighter read as a big white egg with only the crown
   // and legs sticking out. v14: alpha 0.7 and the ellipse matched to the
   // body (x1.0), so the fighter's head, torso and limbs show through the
-  // white while the flash still clearly reads. Duration is untouched
-  // (combat.js sets flash = 6 frames); only how bright/big it draws.
+  // white while the flash still clearly reads. v29 tried 0.8 and Terra
+  // (dark stone) vanished into a white blob in the play shot, so it is
+  // back to 0.7; Terra's flash ellipse is also narrower than his body.
+  // Duration is untouched (combat.js sets flash = 6 frames); only how
+  // bright/big it draws.
   ctx.save();
   ctx.globalAlpha = 0.7;
   ctx.fillStyle = '#ffffff';
@@ -915,15 +1468,16 @@ function drawFighterReflection(ctx, f, t, scale = FIGHTER_SCALE) {
   const s = scale;
   ctx.save();
   const grad = ctx.createLinearGradient(0, top, 0, top + 74);
-  if (f.def.id === 'ember') {
-    // Deeper orange and a stronger top alpha: over the pale ice a
-    // 0.36 tint washed out to a smudge; 0.55 reads as a mirror image.
-    grad.addColorStop(0, 'rgba(230,90,20,0.55)');
-    grad.addColorStop(1, 'rgba(230,90,20,0)');
-  } else {
-    grad.addColorStop(0, 'rgba(90,180,240,0.52)');
-    grad.addColorStop(1, 'rgba(90,180,240,0)');
-  }
+  // One reflection tint per fighter: the mirror matches the body.
+  const RC = {
+    ember: ['rgba(230,90,20,0.55)', 'rgba(230,90,20,0)'],
+    rime: ['rgba(90,180,240,0.52)', 'rgba(90,180,240,0)'],
+    terra: ['rgba(160,140,100,0.55)', 'rgba(160,140,100,0)'],
+    gale: ['rgba(120,230,190,0.52)', 'rgba(120,230,190,0)'],
+  };
+  const rc = RC[f.def.id] || RC.ember;
+  grad.addColorStop(0, rc[0]);
+  grad.addColorStop(1, rc[1]);
   ctx.fillStyle = grad;
   if (f.state === 'down' || f.state === 'ko') {
     // A downed fighter's reflection is just a low smear on the ice.
@@ -956,7 +1510,7 @@ function drawFighterReflection(ctx, f, t, scale = FIGHTER_SCALE) {
     // Legs: two short sturdy bars pointing down.
     ctx.fillRect(x - 11 * s, top + 32 * s, 7 * s, 12 * s);
     ctx.fillRect(x + 4 * s, top + 32 * s, 7 * s, 12 * s);
-  } else {
+  } else if (f.def.id === 'rime') {
     // Head: faceted polygon, right under the ground line.
     ctx.beginPath();
     ctx.moveTo(x - 9 * s, top + 4 * s);
@@ -1003,6 +1557,50 @@ function drawFighterReflection(ctx, f, t, scale = FIGHTER_SCALE) {
     ctx.lineTo(x + 12 * s, top + 46 * s);
     ctx.closePath();
     ctx.fill();
+  } else if (f.def.id === 'terra') {
+    // Head: a wide square, right under the ground line.
+    ctx.fillRect(x - 13 * s, top + 4 * s, 26 * s, 12 * s);
+    // Moss tuft, flipped: points DOWN into the ice.
+    ctx.beginPath();
+    ctx.moveTo(x - 7 * s, top + 16 * s);
+    ctx.lineTo(x, top + 24 * s);
+    ctx.lineTo(x + 7 * s, top + 16 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Torso: a very wide slab.
+    ctx.beginPath();
+    ctx.moveTo(x - 22 * s, top + 18 * s);
+    ctx.lineTo(x + 22 * s, top + 18 * s);
+    ctx.lineTo(x + 18 * s, top + 30 * s);
+    ctx.lineTo(x - 18 * s, top + 30 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Legs: two short thick pillars pointing down.
+    ctx.fillRect(x - 14 * s, top + 30 * s, 9 * s, 10 * s);
+    ctx.fillRect(x + 5 * s, top + 30 * s, 9 * s, 10 * s);
+  } else if (f.def.id === 'gale') {
+    // Head: a small narrow oval, right under the ground line.
+    ctx.beginPath();
+    ctx.ellipse(x, top + 8 * s, 8 * s, 10 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Hair, flipped: streams DOWN into the ice.
+    ctx.beginPath();
+    ctx.moveTo(x - 6 * s, top + 14 * s);
+    ctx.lineTo(x - 2 * s, top + 26 * s);
+    ctx.lineTo(x + 2 * s, top + 14 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Torso: a narrow, long trapezoid.
+    ctx.beginPath();
+    ctx.moveTo(x - 10 * s, top + 18 * s);
+    ctx.lineTo(x + 10 * s, top + 18 * s);
+    ctx.lineTo(x + 8 * s, top + 32 * s);
+    ctx.lineTo(x - 8 * s, top + 32 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Legs: two long thin bars pointing down.
+    ctx.fillRect(x - 9 * s, top + 32 * s, 5 * s, 14 * s);
+    ctx.fillRect(x + 4 * s, top + 32 * s, 5 * s, 14 * s);
   }
   ctx.restore();
 }
@@ -1022,5 +1620,7 @@ export function drawFighter(ctx, f, t, scale = FIGHTER_SCALE, xOverride = null) 
   const rx = xOverride === null ? f : { ...f, x: xOverride };
   drawFighterReflection(ctx, rx, t, scale);
   if (f.def.id === 'ember') drawEmber(ctx, f, t, scale, xOverride);
-  else drawRime(ctx, f, t, scale, xOverride);
+  else if (f.def.id === 'rime') drawRime(ctx, f, t, scale, xOverride);
+  else if (f.def.id === 'terra') drawTerra(ctx, f, t, scale, xOverride);
+  else drawGale(ctx, f, t, scale, xOverride);
 }
