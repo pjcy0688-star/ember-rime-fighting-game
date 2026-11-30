@@ -150,14 +150,26 @@ export function consumeJump(input, player) {
 }
 
 // Wire real keyboard events in a browser. Returns a detach function.
-export function attachKeyboard(input, onSystemKey) {
+// onIntercept(code, down) runs first: when it returns true the key is
+// handled by the caller (e.g. character select) and never reaches the
+// combat input, so a select keypress cannot leak a buffered move into
+// the fight that follows.
+export function attachKeyboard(input, onSystemKey, onIntercept) {
   if (typeof window === 'undefined') return () => {};
   const down = (e) => {
     if (e.repeat) return;
+    if (onIntercept && onIntercept(e.code, true)) {
+      e.preventDefault();
+      return;
+    }
     if (feedKey(input, e.code, true)) e.preventDefault();
     else if (onSystemKey) onSystemKey(e.code, true);
   };
   const up = (e) => {
+    if (onIntercept && onIntercept(e.code, false)) {
+      e.preventDefault();
+      return;
+    }
     if (feedKey(input, e.code, false)) e.preventDefault();
     else if (onSystemKey) onSystemKey(e.code, false);
   };
